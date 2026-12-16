@@ -31,6 +31,7 @@ namespace blunted {
       virtual void OnGainFocus();
       virtual void OnLoseFocus();
       virtual void ProcessKeyboardEvent(KeyboardEvent *event);
+      void TypeText(const std::string &typed); // teclado en pantalla (Android)
 
       boost::signals2::signal<void(Gui2EditLine*)> sig_OnEnter;
       boost::signals2::signal<void(Gui2EditLine*)> sig_OnGainFocus;

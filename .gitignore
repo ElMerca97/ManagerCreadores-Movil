@@ -15,3 +15,4 @@ tools/reales/escudos/
 data/databases/default/images_teams/reales/*/*_logo.png
 tools/reales/camisetas_wiki/
 data/databases/default/images_teams/reales/*/*_kit_0*.png
+build_android/

@@ -3,6 +3,8 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "menutask.hpp"
+void BenchPanelToggle2D(); // menu/gameplan.cpp
+void ShowFoulCard(int, int, bool); // menu/ingame/scoreboard.cpp
 
 #include "../onthepitch/match.hpp"
 
@@ -200,7 +202,7 @@ namespace {
     size_t space = line.find(' ');
     std::string cmd = line.substr(0, space), arg = space == std::string::npos ? "" : line.substr(space + 1);
     if (cmd == "wait") script.waitUntil = now + atoi(arg.c_str());
-    else if (cmd == "vista2d") { void BenchPanelToggle2D(); BenchPanelToggle2D(); } // menu/gameplan.cpp
+    else if (cmd == "vista2d") { ::BenchPanelToggle2D(); } // menu/gameplan.cpp
     else if (cmd == "esperarcarta") script.cardUntil = now + atoi(arg.c_str()); // esperarcarta <ms máx>
     else if (cmd == "key") {
       SDL_Keycode key = SDL_GetKeyFromName(arg.c_str());
@@ -251,8 +253,8 @@ namespace {
       int t = atoi(arg.c_str()) & 1;
       std::vector<Player*> players;
       m->GetTeam(t)->GetActivePlayers(players);
-      void ShowFoulCard(int, int, bool);
-      if (!players.empty()) ShowFoulCard(players.front()->GetPlayerData()->GetDatabaseID(), m->GetTeam(t)->GetSide(), arg.find('r') != std::string::npos);
+
+      if (!players.empty()) ::ShowFoulCard(players.front()->GetPlayerData()->GetDatabaseID(), m->GetTeam(t)->GetSide(), arg.find('r') != std::string::npos);
     }
     else if (cmd == "simular") { // simular N fechas de la carrera abierta (la pantalla se actualiza al volver a ella)
       for (int i = atoi(arg.c_str()); i > 0 && Career::IsActive() && !Career::SeasonOver(); i--) Career::SimulateMatchday();

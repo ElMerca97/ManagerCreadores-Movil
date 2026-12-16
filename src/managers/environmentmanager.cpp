@@ -9,6 +9,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#ifndef _WIN32
+#define _popen popen
+#define _pclose pclose
+#endif
 
 namespace blunted {
 

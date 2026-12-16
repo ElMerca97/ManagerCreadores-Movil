@@ -1,3 +1,4 @@
+#ifndef __ANDROID__
 #include "music.hpp"
 
 #define WIN32_LEAN_AND_MEAN
@@ -262,3 +263,15 @@ namespace Music {
   }
 
 }
+#else
+#include "music.hpp"
+// shortcut: Android sin Media Foundation: sin música de menú; decodificar mp3 con otra librería si se quiere.
+namespace Music {
+  const std::vector<Track> &Tracks(bool) { static std::vector<Track> none; return none; }
+  std::string Selection(Context) { return ""; }
+  void Update(Context) {}
+  void Restart() {}
+  std::string NowPlaying() { return ""; }
+  void Shutdown() {}
+}
+#endif

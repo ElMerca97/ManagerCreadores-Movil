@@ -18,6 +18,10 @@
 #include "guitask.hpp"
 
 #include "managers/usereventmanager.hpp"
+#include "widgets/button.hpp"
+#include "widgets/editline.hpp"
+#include "base/log.hpp"
+#include "base/utils.hpp"
 
 namespace blunted {
 
@@ -59,11 +63,52 @@ namespace blunted {
   void Gui2Task::PutPhase() {
   }
 
+  // el widget elegible más al frente bajo el punto (porcentajes del área del menú)
+  static Gui2View *HitView(Gui2View *view, float px, float py) {
+    if (!view->IsVisible()) return 0;
+    std::vector<Gui2View*> children = view->GetChildren();
+    for (int i = (int)children.size() - 1; i >= 0; i--) if (Gui2View *hit = HitView(children[i], px, py)) return hit;
+    if (!view->IsSelectable()) return 0;
+    float x, y, w, h;
+    view->GetDerivedPosition(x, y);
+    view->GetSize(w, h);
+    return (px >= x && px <= x + w && py >= y && py <= y + h) ? view : 0;
+  }
+
+  // pantalla táctil: tocar un botón lo elige y lo activa (Enter); en los selectores (equipo, opciones) tocar el borde
+  // izquierdo o derecho cambia el valor como las flechas
+  static void Tap(Gui2WindowManager *windowManager, int tx, int ty) {
+    int x0, y0, w0, h0;
+    windowManager->GetCoordinates(0, 0, 100, 100, x0, y0, w0, h0);
+    if (w0 <= 0 || h0 <= 0) return;
+    float px = (tx - x0) * 100.0f / w0, py = (ty - y0) * 100.0f / h0;
+    Gui2View *hit = HitView(windowManager->GetRoot(), px, py);
+    Log(e_Notice, "Gui2Task", "Tap", "toque " + real_to_str(px) + "% " + real_to_str(py) + "% -> " + (hit ? hit->GetName() : std::string("nada")));
+    if (!hit) return;
+    if (windowManager->GetFocus() != hit) hit->SetFocus();
+    if (dynamic_cast<Gui2EditLine*>(hit)) { SDL_StartTextInput(); return; } // campo de texto: abre el teclado
+    SDL_Keycode key = SDLK_RETURN;
+    if (!dynamic_cast<Gui2Button*>(hit)) {
+      float x, y, w, h;
+      hit->GetDerivedPosition(x, y);
+      hit->GetSize(w, h);
+      if (px < x + w * 0.3f) key = SDLK_LEFT; else if (px > x + w * 0.7f) key = SDLK_RIGHT;
+    }
+    UserEventManager::GetInstance().PressKey(key);
+  }
+
   void Gui2Task::ProcessEvents() {
+    int tapX, tapY;
+    if (UserEventManager::GetInstance().TakeTap(tapX, tapY)) Tap(windowManager, tapX, tapY);
 
     // todo: stop making objects every process(); this is terribly inefficient. find out if they are needed in the first place.
 
-    if (!windowManager->GetFocus()) return;
+    // sin foco (cambio de página) igual se anotan las teclas: si no, la que cambió de página contaba como nueva en la siguiente
+    if (!windowManager->GetFocus()) { prevKeyState = UserEventManager::GetInstance().GetKeyboardState(); return; }
+#ifdef __ANDROID__
+    std::string typed = UserEventManager::GetInstance().TakeTyped();
+    if (Gui2EditLine *edit = dynamic_cast<Gui2EditLine*>(windowManager->GetFocus())) if (!typed.empty()) edit->TypeText(typed);
+#endif
     Gui2View *currentFocus = windowManager->GetFocus();
 
     // some buttons need to be sent through a windowing event (escape, enter, directional controls)

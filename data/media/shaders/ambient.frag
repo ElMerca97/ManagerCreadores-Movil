@@ -23,7 +23,7 @@ uniform float contextY;
 uniform vec2 cameraClip;
 uniform vec2 uvScale; // resolución dinámica: la parte de los buffers que se dibujó (1,1 = entera)
 
-const int SSAO_kernelSize = 32; // don't make larger than this: 32 is hardcoded in source, so no more sample positions exist
+const int SSAO_kernelSize = 32; // don't make larger than this: 32 is hardcoded in source, so no more samplePos positions exist
 //uniform int SSAO_kernelSize; // won't work until glsl 4.3 or so.
 uniform vec3 SSAO_kernel[SSAO_kernelSize];
 uniform int SSAO_samples; // 0 = SSAO desactivado (calidad baja)
@@ -50,7 +50,7 @@ vec3 ContrastSaturationBrightness(vec3 color, float brt, float con, float sat) {
 }
 
 vec3 GetWorldPosition(vec2 texCoord, float depth) {
-  vec4 projectedPos = vec4(texCoord.x * 2 - 1, texCoord.y * 2 - 1, depth * 2 - 1, 1.0f);
+  vec4 projectedPos = vec4(texCoord.x * 2.0 - 1.0, texCoord.y * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0f);
   vec4 worldPosition = inverseProjectionViewMatrix * projectedPos;
   worldPosition.xyz /= worldPosition.w;
   return worldPosition.xyz;
@@ -76,7 +76,7 @@ void main(void) {
   vec3 normal = texture2D(map_normal, uv).xyz;
   float up = clamp(normal.z * 0.5 + 0.5, 0.0, 1.0);
   vec3 ambient = mix(vec3(0.11, 0.12, 0.12), vec3(0.16, 0.18, 0.22), up);
-  vec3 baseDesaturated = vec3((base.r + base.g + base.b) / 3);
+  vec3 baseDesaturated = vec3((base.r + base.g + base.b) / 3.0);
   base = mix(baseDesaturated, base, 0.45) * ambient; // antes 0.3: las sombras conservan algo más de color
 
   // screen space ambient occlusion
@@ -100,14 +100,14 @@ void main(void) {
 
   for (int i = 0; i < SSAO_samples; ++i) { // las primeras muestras del kernel ya están bien repartidas (best-candidate)
 
-    // get sample position in viewspace coords
-    vec3 sample = tbn * SSAO_kernel[i];
-    sample = viewPosition + sample * SSAO_radius;
-    // sample.z darkens in the distance
-    //test += sample / (SSAO_kernelSize * 1.0f);
+    // get samplePos position in viewspace coords
+    vec3 samplePos = tbn * SSAO_kernel[i];
+    samplePos = viewPosition + samplePos * SSAO_radius;
+    // samplePos.z darkens in the distance
+    //test += samplePos / (SSAO_kernelSize * 1.0f);
 
-    // sample position to projection space
-    vec4 offset = projectionMatrix * vec4(sample, 1.0f);
+    // samplePos position to projection space
+    vec4 offset = projectionMatrix * vec4(samplePos, 1.0f);
     offset.xy /= offset.w;
     offset.xy = offset.xy * 0.5f + 0.5f;
 
@@ -118,8 +118,8 @@ void main(void) {
     // falloff after radius
     //float rangeCheckFalloff = abs(-viewPosition.z - sampleDepth) < SSAO_radius ? 1.0f : 0.0f;
     float rangeCheckFalloff = clamp((SSAO_radius - abs(-viewPosition.z - sampleDepth) * 0.5f) / SSAO_radius, 0.0f, 1.0f); // gradual falloff version. * 0.4f == don't fall off all too gracefully; pow would be better (but slower!)
-    // if actual fragment's depth is behind sample position, do not count
-    float rangeCheckInside = sampleDepth < -sample.z ? 1.0f : 0.0f;
+    // if actual fragment's depth is behind samplePos position, do not count
+    float rangeCheckInside = sampleDepth < -samplePos.z ? 1.0f : 0.0f;
 
     SSAO += rangeCheckFalloff * rangeCheckInside;
   }

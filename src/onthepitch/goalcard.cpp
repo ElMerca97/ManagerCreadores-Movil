@@ -1,4 +1,5 @@
 #include "goalcard.hpp"
+void ShowHatTrick(int playerDatabaseID); // menu/ingame/scoreboard.cpp
 
 #include "match.hpp"
 #include "drill.hpp"
@@ -206,8 +207,8 @@ namespace Selfie {
     } else {
       if (!flashed && now > poseAt + FLASH_AT) {
         flashed = true;
-        void ShowHatTrick(int playerDatabaseID); // menu/ingame/scoreboard.cpp
-        ShowHatTrick(scorer->GetPlayerData()->GetDatabaseID());
+
+        ::ShowHatTrick(scorer->GetPlayerData()->GetDatabaseID());
       }
       if (now > poseAt + POSE_MS + 600) scorer = 0; // listo: vuelven para el saque
     }

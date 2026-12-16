@@ -6,6 +6,9 @@
 
 #include <iostream>
 #include <fstream>
+#ifdef __ANDROID__
+#include <SDL2/SDL_log.h>
+#endif
 
 namespace blunted {
 
@@ -42,6 +45,9 @@ namespace blunted {
 
     mutex.lock();
     printf("%s", bla);
+#ifdef __ANDROID__
+    SDL_Log("%s", bla); // a logcat
+#endif
     if (logFile.is_open()) logFile << bla;
     logFile.flush();
     mutex.unlock();

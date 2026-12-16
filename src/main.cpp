@@ -41,6 +41,47 @@
 #include "utils/orbitcamera.hpp"
 
 #include "SDL2/SDL_ttf.h"
+#ifdef __ANDROID__
+#include <SDL2/SDL_system.h>
+#include <fstream>
+#include <sstream>
+// Android: los datos vienen dentro del APK (assets/). El juego los lee como archivos normales, así que el primer
+// arranque (y cada versión nueva) los copia a la memoria interna. assets.txt: 1.ª línea la versión, después un archivo por línea.
+// La configuración y las partidas (saves/) del jugador no se pisan.
+static void ExtractAssets() {
+  // en una subcarpeta: SDL_RWFromFile con ruta relativa mira primero en la memoria interna y leería la copia vieja en vez del APK
+  std::string dir = std::string(SDL_AndroidGetInternalStoragePath()) + "/game";
+  boost::filesystem::create_directories(dir);
+  boost::filesystem::current_path(dir);
+  SDL_RWops *in = SDL_RWFromFile("assets.txt", "rb");
+  if (!in) { SDL_Log("assets.txt no encontrado: %s", SDL_GetError()); return; }
+  std::string list((size_t)SDL_RWsize(in), 0);
+  SDL_RWread(in, &list[0], 1, list.size());
+  SDL_RWclose(in);
+  std::istringstream lines(list);
+  std::string version, have, path;
+  std::getline(lines, version);
+  std::ifstream("assets_version") >> have;
+  if (!version.empty() && have == version) return;
+  SDL_Log("Copiando datos del juego (%s)...", version.c_str());
+  std::vector<char> buf(1 << 20);
+  while (std::getline(lines, path)) {
+    if (!path.empty() && path.back() == '\r') path.pop_back();
+    if (path.empty()) continue;
+    if ((path == "football.config" || path.compare(0, 6, "saves/") == 0) && boost::filesystem::exists(path)) continue;
+    boost::filesystem::path p(path);
+    if (p.has_parent_path()) boost::filesystem::create_directories(p.parent_path());
+    SDL_RWops *src = SDL_RWFromFile(path.c_str(), "rb");
+    if (!src) { SDL_Log("falta %s en el APK", path.c_str()); continue; }
+    FILE *dst = fopen((path + ".tmp").c_str(), "wb");
+    size_t n;
+    while (dst && (n = SDL_RWread(src, buf.data(), 1, buf.size())) > 0) fwrite(buf.data(), 1, n, dst);
+    SDL_RWclose(src);
+    if (dst) { fclose(dst); boost::filesystem::rename(path + ".tmp", path); }
+  }
+  std::ofstream("assets_version") << version;
+}
+#endif
 
 // VK: TODO Update sqlite3
 #include "libs/sqlite3/sqlite3.h"
@@ -331,9 +372,13 @@ int main(int argc, char** argv) {
   });
 #endif
 
+#ifdef __ANDROID__
+  ExtractAssets();
+#else
   // si lo abre ManagerCreadores_Final, el directorio de trabajo no es el del juego: las rutas son relativas al exe
   boost::filesystem::path exeDir = boost::filesystem::system_complete(argv[0]).parent_path();
   if (boost::filesystem::exists(exeDir / "databases")) boost::filesystem::current_path(exeDir);
+#endif
 
   config = new Properties();
   if (argc > 1 && argv[1][0] != '-') configFile = argv[1];
@@ -358,7 +403,12 @@ int main(int argc, char** argv) {
   }
 
   // sin esto, con la escala de Windows en 125% el juego recibe una resolución achicada y Windows lo estira (borroso)
+#ifdef WIN32
   SetProcessDPIAware();
+#endif
+#ifdef __ANDROID__
+  config->SetBool("context_fullscreen", true);
+#endif
   // la resolución del monitor la primera vez (recién instalado) y, en pantalla completa, nunca menos que la del monitor:
   // con la de la laptop guardada y jugando en un monitor más grande, la imagen se estiraba y se veía pixelada
   bool fullscreen = config->GetBool("context_fullscreen", false);

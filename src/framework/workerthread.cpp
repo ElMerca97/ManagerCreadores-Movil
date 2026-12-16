@@ -24,7 +24,7 @@ namespace blunted {
 
     bool forceAffinity = false; // for debugging
     if (forceAffinity && affinity != -1) {
-      #ifdef __linux__
+      #if defined(__linux__) && !defined(__ANDROID__)
         cpu_set_t cpus;
         CPU_ZERO(&cpus);
         CPU_SET(affinity, &cpus);

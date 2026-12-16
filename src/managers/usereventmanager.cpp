@@ -211,17 +211,31 @@ namespace blunted {
       case SDL_KEYDOWN:
         keyPressedMutex.lock();
         keyPressed[event.key.keysym.sym].pressTime_ms = EnvironmentManager::GetInstance().GetTime_ms();
+        keyPressed[event.key.keysym.sym].releaseAt = 0;
         lastKeyTime_ms = keyPressed[event.key.keysym.sym].pressTime_ms;
+        if (event.key.keysym.sym == SDLK_BACKSPACE) typed += '\b';
         keyPressedMutex.unlock();
         break;
-      case SDL_KEYUP:
+      case SDL_TEXTINPUT: // teclado en pantalla de Android: llega texto, no teclas sueltas
         keyPressedMutex.lock();
-        keyPressed.erase(event.key.keysym.sym);
+        typed += event.text.text;
         keyPressedMutex.unlock();
         break;
+      case SDL_KEYUP: {
+        keyPressedMutex.lock();
+        // un toque muy corto (pantalla táctil, adb) queda apretado 100 ms: los menús leen el estado de las teclas
+        // una vez por cuadro y si se soltaba antes no lo veían
+        auto k = keyPressed.find(event.key.keysym.sym);
+        unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
+        if (k != keyPressed.end() && now - k->second.pressTime_ms < 100) k->second.releaseAt = k->second.pressTime_ms + 100;
+        else keyPressed.erase(event.key.keysym.sym);
+        keyPressedMutex.unlock();
+        break;
+      }
       case SDL_MOUSEBUTTONDOWN:
         mousePressedMutex.lock();
         mousePressed[event.button.button] = true;
+        if (event.button.button == SDL_BUTTON_LEFT) { tapX = event.button.x; tapY = event.button.y; tapPending = true; } // también el dedo (SDL lo convierte en clic)
         mousePressedMutex.unlock();
         break;
       case SDL_MOUSEWHEEL:
@@ -250,14 +264,45 @@ namespace blunted {
     }
   }
 
+  void UserEventManager::PurgeReleased() const {
+    unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
+    for (auto it = keyPressed.begin(); it != keyPressed.end();) {
+      if (it->second.releaseAt && now >= it->second.releaseAt) it = keyPressed.erase(it); else ++it;
+    }
+  }
+
   bool UserEventManager::GetKeyboardState(SDL_Keycode code) const {
     boost::mutex::scoped_lock lock(keyPressedMutex);
+    PurgeReleased();
     return keyPressed.count(code) > 0;
   }
 
   std::map<SDL_Keycode, TimedKeyPress> UserEventManager::GetKeyboardState() const {
     boost::mutex::scoped_lock lock(keyPressedMutex);
+    PurgeReleased();
     return keyPressed;
+  }
+
+  void UserEventManager::PressKey(SDL_Keycode key) {
+    boost::mutex::scoped_lock lock(keyPressedMutex);
+    unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
+    keyPressed[key].pressTime_ms = now;
+    keyPressed[key].releaseAt = now + 100;
+    lastKeyTime_ms = now;
+  }
+
+  std::string UserEventManager::TakeTyped() {
+    boost::mutex::scoped_lock lock(keyPressedMutex);
+    std::string t;
+    t.swap(typed);
+    return t;
+  }
+
+  bool UserEventManager::TakeTap(int &x, int &y) {
+    boost::mutex::scoped_lock lock(mousePressedMutex);
+    if (!tapPending) return false;
+    tapPending = false; x = tapX; y = tapY;
+    return true;
   }
 
   void UserEventManager::SetKeyboardState(SDL_Keycode key, bool newState) {

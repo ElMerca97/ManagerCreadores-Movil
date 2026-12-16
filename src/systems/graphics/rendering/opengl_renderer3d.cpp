@@ -17,7 +17,10 @@
 
 #include "opengl_renderer3d.hpp"
 
-#ifdef __APPLE__
+#if defined(__ANDROID__)
+// Android: contexto OpenGL ES 3. SDL_opengl.h trae los tipos y enums de escritorio; las funciones se cargan por puntero.
+#include <SDL2/SDL_opengl.h>
+#elif defined(__APPLE__)
 #define GL_SILENCE_DEPRECATION
 #include <OpenGL/gl3.h>
 #include <OpenGL/gl3ext.h>
@@ -492,6 +495,13 @@ struct GLfunctions {
 
 //#endif
 
+#ifdef __ANDROID__
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1); // en ES no hay GL_FRAMEBUFFER_SRGB: la pantalla codifica sRGB siempre
+    fullscreen = true;
+#endif
     window = SDL_CreateWindow("Gameplay Football", SDL_WINDOWPOS_UNDEFINED,
                                 SDL_WINDOWPOS_UNDEFINED, width, height,
                                 SDL_WINDOW_OPENGL /* | SDL_RESIZABLE*/ |
@@ -502,6 +512,9 @@ struct GLfunctions {
     //    *reinterpret_cast<void**>(&(mapping.func)) =
     //    SDL_GL_GetProcAddress(#func); *reinterpret_cast<void**>(&(mapping.func))
     //    = (void*) func;
+#ifdef __ANDROID__
+#define SDL_PROC(ret,func,params) *reinterpret_cast<void **>(&(mapping.func)) = SDL_GL_GetProcAddress(#func);
+#else
 #define SDL_PROC(ret,func,params)                                        \
   do {                                                                     \
     *reinterpret_cast<void **>(&(mapping.func)) =                          \
@@ -513,8 +526,16 @@ struct GLfunctions {
       exit(1);                                                             \
     }                                                                      \
   } while (0);
+#endif
 #include "sdl_glfuncs.h"
 #undef SDL_PROC
+#ifdef __ANDROID__
+    // ES 3 no tiene estas funciones de escritorio y eglGetProcAddress puede devolver basura: se anulan.
+    // Las salidas de los shaders se fijan con layout(location) en LoadGLShader.
+    mapping.glClearDepth = nullptr;
+    mapping.glColor4f = nullptr;
+    mapping.glBindFragDataLocation = [](GLuint, GLuint, const char *) {};
+#endif
 
     std::string glVersionString = (char*)mapping.glGetString(GL_VERSION);
     Log(e_Notice, "OpenGLRenderer3D", "CreateContext", "Using OpenGL version " + glVersionString);
@@ -633,7 +654,7 @@ struct GLfunctions {
     InitializeOverlayAndQuadBuffers();
 
     mapping.glClearColor(0, 0, 0, 0);
-    mapping.glClearDepth(1.0);
+    if (mapping.glClearDepth) mapping.glClearDepth(1.0);
     mapping.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
     mapping.glDisable(GL_MULTISAMPLE);
@@ -958,7 +979,7 @@ struct GLfunctions {
     }
 
     void OpenGLRenderer3D::SetColor(const Vector3 &color, float alpha) {
-      mapping.glColor4f(color.coords[0], color.coords[1], color.coords[2], alpha);
+      if (mapping.glColor4f) mapping.glColor4f(color.coords[0], color.coords[1], color.coords[2], alpha);
     }
 
     void OpenGLRenderer3D::SetColorMask(bool r, bool g, bool b, bool alpha) {
@@ -1717,7 +1738,24 @@ struct GLfunctions {
     }
 
     if (!multisample) {
+#ifdef __ANDROID__
+      GLenum internal = GetGLInternalPixelFormat(internalPixelFormat), type = GL_UNSIGNED_BYTE, format = GetGLPixelFormat(pixelFormat);
+      if (internalPixelFormat == e_InternalPixelFormat_SRGB8) { internal = GL_SRGB8_ALPHA8; format = GL_RGBA; }
+      if (internalPixelFormat == e_InternalPixelFormat_RGB8) { internal = GL_RGBA8; format = GL_RGBA; }
+      switch (internalPixelFormat) {
+        case e_InternalPixelFormat_RGBA16F: case e_InternalPixelFormat_R11G11B10F: type = GL_HALF_FLOAT; break;
+        case e_InternalPixelFormat_RGB16: internal = GL_RGB16F; type = GL_HALF_FLOAT; break;
+        case e_InternalPixelFormat_RGBA16: internal = GL_RGBA16F; type = GL_HALF_FLOAT; break;
+        case e_InternalPixelFormat_RGBA32F: case e_InternalPixelFormat_DepthComponent32F: type = GL_FLOAT; break;
+        case e_InternalPixelFormat_DepthComponent16: type = GL_UNSIGNED_SHORT; break;
+        case e_InternalPixelFormat_DepthComponent: case e_InternalPixelFormat_DepthComponent24:
+        case e_InternalPixelFormat_DepthComponent32: internal = GL_DEPTH_COMPONENT24; type = GL_UNSIGNED_INT; break;
+        default: break;
+      }
+      mapping.glTexImage2D(GL_TEXTURE_2D, 0, internal, width, height, 0, format, type, NULL);
+#else
       mapping.glTexImage2D(GL_TEXTURE_2D, 0, GetGLInternalPixelFormat(internalPixelFormat), width, height, 0, GetGLPixelFormat(pixelFormat), GL_UNSIGNED_BYTE, NULL);
+#endif
     } else {
       // todo: needs opengl 3.2 libs!
       //glTexImage2DMultiSample(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, 5, GetGLInternalPixelFormat(internalPixelFormat), width, height, GL_TRUE);
@@ -1735,6 +1773,18 @@ struct GLfunctions {
 
   void OpenGLRenderer3D::ResizeTexture(int textureID, SDL_Surface *source, e_InternalPixelFormat internalPixelFormat, e_PixelFormat pixelFormat, bool alpha, bool mipmaps) {
 
+#ifdef __ANDROID__
+    // ES 3.0 no genera mipmaps de GL_SRGB8 (no es renderizable) y la textura quedaba negra: en Android todas las texturas
+    // RGB se guardan RGBA (CreateTexture y UpdateTexture hacen lo mismo, para que los formatos coincidan)
+    SDL_Surface *rgba = 0;
+    if (pixelFormat == e_PixelFormat_RGB) {
+      rgba = SDL_ConvertSurfaceFormat(source, SDL_PIXELFORMAT_ABGR8888, 0); // en memoria: R, G, B, A
+      if (rgba) {
+        source = rgba; pixelFormat = e_PixelFormat_RGBA;
+        internalPixelFormat = internalPixelFormat == e_InternalPixelFormat_SRGB8 ? e_InternalPixelFormat_SRGBA8 : e_InternalPixelFormat_RGBA8;
+      }
+    }
+#endif
     BindTexture(textureID);
     int x = 0;
     int y = 0;
@@ -1784,6 +1834,9 @@ struct GLfunctions {
     //glPrioritizeTextures(1, (const GLuint*)&textureID, &prior);
 
     BindTexture(0);
+#ifdef __ANDROID__
+    if (rgba) SDL_FreeSurface(rgba);
+#endif
   }
 
   void OpenGLRenderer3D::UpdateTexture(int textureID, SDL_Surface *source, bool alpha, bool mipmaps) {
@@ -1792,6 +1845,10 @@ struct GLfunctions {
 
     GLint type1 = GL_RGBA8;
     GLint type2 = (alpha) ? GL_RGBA : GL_RGB;
+#ifdef __ANDROID__
+    SDL_Surface *rgba = 0;
+    if (!alpha && (rgba = SDL_ConvertSurfaceFormat(source, SDL_PIXELFORMAT_ABGR8888, 0))) { source = rgba; type2 = GL_RGBA; }
+#endif
 
     int x = 0;
     int y = 0;
@@ -1802,6 +1859,9 @@ struct GLfunctions {
   mapping.glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, type2, GL_UNSIGNED_BYTE,
           source->pixels);
   SDL_UnlockSurface(source);
+#ifdef __ANDROID__
+  if (rgba) SDL_FreeSurface(rgba);
+#endif
 
   if (mipmaps) {
     mapping.glGenerateMipmap(GL_TEXTURE_2D);
@@ -1869,7 +1929,11 @@ struct GLfunctions {
 
       case e_TargetAttachment_None:    target = GL_NONE; break;
       case e_TargetAttachment_Front:   target = GL_FRONT_LEFT; break;
+#ifdef __ANDROID__
+      case e_TargetAttachment_Back:    target = GL_BACK; break; // ES no tiene GL_BACK_LEFT
+#else
       case e_TargetAttachment_Back:    target = GL_BACK_LEFT; break;
+#endif
       case e_TargetAttachment_Depth:   target = GL_DEPTH_ATTACHMENT; break;
       case e_TargetAttachment_Stencil: target = GL_STENCIL_ATTACHMENT; break;
       case e_TargetAttachment_Color0:  target = GL_COLOR_ATTACHMENT0; break;
@@ -1989,6 +2053,21 @@ struct GLfunctions {
       source_flat.append("\n");
     }
 
+#ifdef __ANDROID__
+    {
+      std::string head = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DShadow;\n#define texture2D texture\n";
+      size_t v = source_flat.find("#version");
+      if (v != std::string::npos) source_flat.erase(v, source_flat.find('\n', v) - v);
+      // las salidas del fragment shader: layout(location) en vez de glBindFragDataLocation
+      const char *outs[] = { "out vec4 stdout;", "out vec4 stdout0;", "out vec4 stdout1;", "out vec4 stdout2;" };
+      const int locs[] = { 0, 0, 1, 2 };
+      for (int i = 0; i < 4; i++) {
+        size_t p = source_flat.find(outs[i]);
+        if (p != std::string::npos) source_flat.insert(p, "layout(location=" + int_to_str(locs[i]) + ") ");
+      }
+      source_flat = head + source_flat;
+    }
+#endif
    	const char *sourceChar = source_flat.c_str();
    	mapping.glShaderSource(shaderID, 1, &sourceChar, NULL);
     mapping.glCompileShader(shaderID);

@@ -19,6 +19,8 @@
 
 #include "../windowmanager.hpp"
 
+#include <SDL2/SDL.h>
+
 namespace blunted {
 
   Gui2EditLine::Gui2EditLine(Gui2WindowManager *windowManager, const std::string &name, float x_percent, float y_percent, float width_percent, float height_percent, const std::string &defaultText) : Gui2View(windowManager, name, x_percent, y_percent, width_percent, height_percent), currentText(defaultText) {
@@ -81,7 +83,29 @@ namespace blunted {
   void Gui2EditLine::OnLoseFocus() {
     caption->SetColor(color);
     cursor->Hide();
+#ifdef __ANDROID__
+    SDL_StopTextInput(); // esconde el teclado en pantalla
+#endif
     sig_OnLoseFocus(this);
+  }
+
+  void Gui2EditLine::TypeText(const std::string &typed) {
+    for (char ch : typed) {
+      if (ch == '\b') {
+        if (cursorPos > 0) { cursorPos--; currentText.erase(cursorPos, 1); sig_OnChange(this); }
+      } else if (ch >= 0x20 && ch < 0x7F && currentText.length() <= maxLength) {
+        // shortcut: solo ASCII (como en PC); ñ y tildes se descartan hasta que el cursor sepa de UTF-8
+        if (allowedChars.length() == 0 || allowedChars.find_first_of(ch) != std::string::npos) {
+          currentText.insert(cursorPos, 1, ch);
+          cursorPos++;
+          sig_OnChange(this);
+        }
+      }
+    }
+    SetText(currentText);
+    float x, y;
+    cursor->GetPosition(x, y);
+    cursor->SetPosition(caption->GetTextWidthPercent(cursorPos), y);
   }
 
   void Gui2EditLine::ProcessKeyboardEvent(KeyboardEvent *event) {
@@ -104,6 +128,7 @@ namespace blunted {
             if (cursorPos > (signed int)currentText.length()) cursorPos = (signed int)currentText.length();
             break;
           }
+#ifndef __ANDROID__ // en Android borrar y las letras llegan por TypeText, en orden
           case SDLK_BACKSPACE: {
             if (cursorPos > 0) {
               cursorPos--;
@@ -120,6 +145,7 @@ namespace blunted {
             }
             break;
           }
+#endif
           case SDLK_RETURN:
           case SDLK_TAB: {
             if (GetParent()) {
@@ -137,6 +163,7 @@ namespace blunted {
 
         // ascii char
         // las flechas de SDL2 (0x4000004F..52) también pasaban la máscara 0xFF80 y escribían O/P/Q/R
+#ifndef __ANDROID__
         if (key >= 0x20 && key < 0x80 && currentText.length() <= maxLength) {
           char ch = key & 0x7F;
           if (allowedChars.length() == 0 || allowedChars.find_first_of(ch) != std::string::npos) {
@@ -145,6 +172,7 @@ namespace blunted {
             sig_OnChange(this);
           }
         }
+#endif
 
       }
     }

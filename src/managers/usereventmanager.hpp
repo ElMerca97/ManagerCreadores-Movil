@@ -36,6 +36,7 @@ namespace blunted {
 
   struct TimedKeyPress {
     unsigned long pressTime_ms = 0;
+    unsigned long releaseAt = 0; // toque corto: se suelta recién a esta hora (ver SDL_KEYUP)
   };
 
   class UserEventManager : public Singleton<UserEventManager> {
@@ -53,6 +54,9 @@ namespace blunted {
       bool GetKeyboardState(SDL_Keycode code) const;
       std::map<SDL_Keycode, TimedKeyPress> GetKeyboardState() const;
       void SetKeyboardState(SDL_Keycode key, bool newState);
+      void PressKey(SDL_Keycode key); // un toque: apretada ahora y suelta a los 100 ms
+      bool TakeTap(int &x, int &y);  // último toque/clic en la pantalla (píxeles), una sola vez
+      std::string TakeTyped();       // texto escrito desde la última vez, en orden; '\b' = borrar
       unsigned long GetLastKeyPressDiff_ms();
       unsigned long GetLastKeyPressDiff_ms(SDL_Keycode key);
 
@@ -75,7 +79,11 @@ namespace blunted {
       // may need to switch to the vectors below in the future. why? SDL_keysym also takes into account unicode and modifier stuff, and contains the SDL_Keycodes.
       // so basically, it's the parent structure, and we are going to need that info at some point, and we can't make an array with the max size (probably) since
       // i guess it has a dynamic size.
-      std::map<SDL_Keycode, TimedKeyPress> keyPressed;
+      mutable std::map<SDL_Keycode, TimedKeyPress> keyPressed;
+      void PurgeReleased() const;
+      int tapX = 0, tapY = 0;
+      bool tapPending = false;
+      std::string typed;
       unsigned long lastKeyTime_ms = 0;
 
       bool mousePressed[8];

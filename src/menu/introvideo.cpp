@@ -1,3 +1,4 @@
+#ifndef __ANDROID__
 #include "introvideo.hpp"
 
 #define WIN32_LEAN_AND_MEAN
@@ -229,3 +230,13 @@ bool IntroVideo::CopyTo(SDL_Surface *dst) {
   d->fresh = false;
   return true;
 }
+#else
+#include "introvideo.hpp"
+// Android: sin Media Foundation no hay video de intro; Ok() falso hace que el juego la saltee.
+struct IntroVideo::Impl {};
+IntroVideo::IntroVideo(const std::string &) : d(0) {}
+IntroVideo::~IntroVideo() {}
+bool IntroVideo::Ok() const { return false; }
+bool IntroVideo::CopyTo(SDL_Surface *) { return false; }
+bool IntroVideo::Done() const { return true; }
+#endif

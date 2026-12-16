@@ -35,8 +35,10 @@ endif(MSVC)
 # SET(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -fPIC -O3 -g")
 
 # Find required libraries
+if(NOT ANDROID)
 FIND_PACKAGE(OpenGL REQUIRED)
 include_directories(${OPENGL_INCLUDE_DIR})
+endif()
 
 FIND_PACKAGE(SDL2 REQUIRED)
 include_directories(${SDL2_INCLUDE_DIR})
@@ -110,6 +112,18 @@ set(LIBRARIES gamelib hidlib menulib datalib leaguelib blunted2
    ${OPENAL_LIBRARY} ${OPENGL_LIBRARY})
 
 
+if(ANDROID)
+  # Android: SDLActivity carga libmain.so y llama a SDL_main
+  find_package(OpenAL CONFIG REQUIRED)
+  find_package(fmt CONFIG REQUIRED)
+  set(LIBRARIES gamelib hidlib menulib datalib leaguelib blunted2 ${Boost_LIBRARIES}
+     $<IF:$<TARGET_EXISTS:SDL2::SDL2>,SDL2::SDL2,SDL2::SDL2-static> SDL2::SDL2main SDL2_image::SDL2_image-static SDL2_ttf::SDL2_ttf-static SDL2_gfx::SDL2_gfx
+     OpenAL::OpenAL fmt::fmt GLESv3 EGL OpenSLES android log)
+  add_library(gameplayfootball SHARED ${CORE_SOURCES} ${CORE_HEADERS})
+  target_link_libraries(gameplayfootball ${LIBRARIES})
+  set_target_properties(gameplayfootball PROPERTIES OUTPUT_NAME main)
+  return()
+endif()
 add_executable(gameplayfootball WIN32 ${CORE_SOURCES} ${CORE_HEADERS} src/manager_creadores.rc)
 target_link_libraries(gameplayfootball ${LIBRARIES})
 
