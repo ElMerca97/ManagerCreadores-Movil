@@ -110,9 +110,10 @@ namespace blunted {
       (*visibleGeometryIter)->LockSubject();
 
       // add buffers to visible geometry queue
-      interpreter->GetVertexBufferQueue(buffer->visibleGeometry);
+      bool added = interpreter->GetVertexBufferQueue(buffer->visibleGeometry);
 
       (*visibleGeometryIter)->UnlockSubject();
+      if (!added) { visibleGeometryIter++; continue; }
 
       std::deque<VertexBufferQueueEntry>::iterator visibleGeometryBufferIter = buffer->visibleGeometry.end();
       visibleGeometryBufferIter--;
@@ -169,7 +170,7 @@ namespace blunted {
       (*skyboxIter)->LockSubject();
 
       // add buffers to skybox queue
-      interpreter->GetVertexBufferQueue(buffer->skyboxes);
+      if (interpreter) interpreter->GetVertexBufferQueue(buffer->skyboxes);
 
       (*skyboxIter)->UnlockSubject();
 

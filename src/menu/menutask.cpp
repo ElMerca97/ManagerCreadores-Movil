@@ -7,6 +7,7 @@ void BenchPanelToggle2D(); // menu/gameplan.cpp
 void ShowFoulCard(int, int, bool); // menu/ingame/scoreboard.cpp
 
 #include "../onthepitch/match.hpp"
+#include "../hid/keyboard.hpp"
 
 #include "pagefactory.hpp"
 #include "career.hpp"
@@ -271,6 +272,21 @@ namespace {
 void MenuTask::ProcessPhase() {
 
   Gui2Task::ProcessPhase();
+#ifdef __ANDROID__
+  { // controles táctiles: solo con el partido andando y una persona manejando un equipo; ataque o defensa según quién tocó la pelota último
+    // si el pase al 3D tiene el partido tomado, queda lo que había (antes se mostraba 0 y los controles no aparecían)
+    if (GetGameTask()->matchLifetimeMutex.try_lock()) {
+      int mode = 0;
+      Match *m = GetGameTask()->GetMatch();
+      int userTeam = -1;
+      for (const SideSelection &s : GetControllerSetup()) if (s.side != 0) userTeam = s.side < 0 ? 0 : 1;
+      if (m && userTeam >= 0 && !m->GetPause()) mode = m->GetLastTouchTeamID() == 1 - userTeam ? 2 : 1;
+      else if (m && userTeam < 0) mode = 3; // desde el banco: sin controles, los botones de las esquinas suben (abajo están los recuadros)
+      GetGameTask()->matchLifetimeMutex.unlock();
+      SetTouchPadMode(mode);
+    }
+  }
+#endif
   RunScript();
   SyncGamepads();
 

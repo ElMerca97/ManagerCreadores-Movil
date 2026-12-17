@@ -342,7 +342,7 @@ MatchTacticsPage::MatchTacticsPage(Gui2WindowManager *windowManager, const Gui2P
   formationLabel->SetColor(MUTED);
   grid->AddView(formationLabel, 0, 0);
   for (int i = 0; i < Career::FORMATION_COUNT; i++) {
-    Gui2Button *b = new Gui2Button(windowManager, "mtactics_f" + int_to_str(i), 0, 0, 14, 2.9, Career::FORMATION_NAMES[i]);
+    Gui2Button *b = new Gui2Button(windowManager, "mtactics_f" + int_to_str(i), 0, 0, 14, 2.9, Career::FormationName(i, matchF11));
     b->SetToggleable(true);
     b->SetToggled(i == FormationShown(match));
     b->sig_OnClick.connect(boost::bind(&MatchTacticsPage::PickFormation, this, i));
@@ -482,6 +482,8 @@ void MatchSubsPage::PickIn(int index) {
 #include "career.hpp"
 #include <SDL2/SDL.h>
 #include "../onthepitch/intro.hpp"
+#include "uistyle.hpp"
+#include "managers/usereventmanager.hpp"
 #include <algorithm>
 #include <map>
 
@@ -490,7 +492,9 @@ Vector3 GetDefaultRolePosition(e_PlayerRole role); // data/teamdata.cpp
 namespace {
 
   const float PX = 59, PW = 40, PY = 9.5f, PH = 80; // panel de la derecha
-  const float BW = 9.6f, BH = 2.5f;                  // botones de vista y pestañas
+  const float BW = 9.6f, BH = UiStyle::MOBILE ? 6.5f : 2.5f; // botones de vista y pestañas (en el celular, altos para tocar)
+  const float MW = BW * 1.15f, MH = BH * 1.15f;        // celular: desplegados desde el botón Menú, un 15% más grandes
+  const float K = UiStyle::MOBILE ? 1.45f : 1.0f;    // celular: letra y renglones del panel más grandes
   bool view2D = false;
   int openTab = -1; // 0 tácticas, 1 formación, 2 cambios; -1 cerrado (sólo en 3D)
 
@@ -513,7 +517,7 @@ namespace {
     return (number.empty() ? "" : number + "  ") + p->GetPlayerData()->GetLastName();
   }
 
-  // 7 de campo de la formación de la carrera (Career::FORMATIONS); cada uno va al puesto de su misma línea y lado
+  // los de campo (7 u 10) de la formación de la carrera (Career::FORMATIONS); cada uno va al puesto de su misma línea y lado
   void ApplyFormation(Team *team, int index) {
     std::vector<Player*> field;
     for (Player *p : team->GetAllPlayers()) if (p->IsActive() && team->GetFormationEntry(p->GetID()).role != e_PlayerRole_GK) field.push_back(p);
@@ -523,11 +527,11 @@ namespace {
       return key(pa.coords[0], pa.coords[1]) < key(pb.coords[0], pb.coords[1]);
     });
     std::vector<FormationEntry> slots;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < Career::Outfield(matchF11); i++) {
       float sx, sy;
-      Career::FormationSlot(index, i, sx, sy);
+      Career::FormationSlot(index, i, sx, sy, matchF11);
       FormationEntry e;
-      e.role = GetRoleFromString(Career::FormationRole(index, i));
+      e.role = GetRoleFromString(Career::FormationRole(index, i, matchF11));
       e.databasePosition = Vector3((sx - 0.2f) / 0.55f * 2.0f - 1.0f, (0.5f - sy) * 2.0f, 0); // como Career::SetFormation
       e.position = e.databasePosition * 0.6f + GetDefaultRolePosition(e.role) * 0.4f;
       slots.push_back(e);
@@ -558,7 +562,7 @@ int BenchPanel::BenchTeam() {
 }
 
 BenchPanel::BenchPanel(Gui2WindowManager *windowManager, Match *match, int teamID) : Gui2View(windowManager, "bench_panel", 0, 0, 100, 100),
-    match(match), teamID(teamID), selectedOut(-1), rebuild(true), lastMove_ms(0), lastRefresh_ms(0) {
+    match(match), teamID(teamID), menuButton(0), pauseButton(0), menuOpen(false), buttonsShown(-1), selectedOut(-1), rebuild(true), lastMove_ms(0), lastRefresh_ms(0) {
   int px, py, pw, ph;
   windowManager->GetCoordinates(0, 0, 100, 100, px, py, pw, ph);
   side = pw > 0 ? px * 100.0f / pw : 0;
@@ -571,19 +575,27 @@ BenchPanel::BenchPanel(Gui2WindowManager *windowManager, Match *match, int teamI
   ball = NewImage("bench_ball", 0, 0, 1.0f, 1.0f * windowManager->GetAspectRatio(), "media/menu/radar/ball.png", false);
   panelBg = NewImage("bench_panelbg", PX, PY, PW, PH, "media/menu/ui/panel.png", false);
 
-  viewButton = NewButton("bench_view", 0, 0, BW, BH, "", false);
+  const float bw = UiStyle::MOBILE ? MW : BW, bh = UiStyle::MOBILE ? MH : BH;
+  if (UiStyle::MOBILE) {
+    menuButton = NewButton("bench_menu", 0, 0, BW, BH, Tr("Acciones", "Actions"), false);
+    menuButton->SetToggleable(true);
+    menuButton->sig_OnClick.connect(boost::bind(&BenchPanel::ToggleMenu, this));
+    pauseButton = NewButton("bench_pause", 0, 0, MW, MH, Tr("Pausa", "Pause"), false);
+    pauseButton->sig_OnClick.connect(boost::bind(&BenchPanel::Pause, this));
+  }
+  viewButton = NewButton("bench_view", 0, 0, bw, bh, "", false);
   viewButton->sig_OnClick.connect(boost::bind(&BenchPanel::Toggle2D, this));
   const char *tabs[3][2] = { { "Tácticas", "Tactics" }, { "Formación", "Formation" }, { "Cambios", "Subs" } };
   for (int i = 0; i < 3; i++) {
-    tabButtons[i] = NewButton("bench_tab" + int_to_str(i), 0, 0, BW, BH, Tr(tabs[i][0], tabs[i][1]), false);
+    tabButtons[i] = NewButton("bench_tab" + int_to_str(i), 0, 0, bw, bh, Tr(tabs[i][0], tabs[i][1]), false);
     tabButtons[i]->SetToggleable(true);
     tabButtons[i]->sig_OnClick.connect(boost::bind(&BenchPanel::OpenTab, this, i));
   }
-  hint = NewCaption("bench_hint", PX + 1, PY + PH - 3.2f, 2.2f, "", MUTED, false);
+  hint = NewCaption("bench_hint", PX + 1, PY + PH - 3.2f * K, 2.2f * K, "", MUTED, false);
 
   Show();
   Layout();
-  viewButton->SetFocus();
+  (menuButton ? menuButton : viewButton)->SetFocus();
 }
 
 Gui2Button *BenchPanel::NewButton(const std::string &name, float x, float y, float w, float h, const std::string &text, bool isContent) {
@@ -625,11 +637,33 @@ void BenchPanel::Layout() {
   viewButton->SetCaption(view2D ? Tr("Vista 3D", "3D view") : Tr("Vista 2D", "2D view"));
   Gui2Button *row[4] = { viewButton, tabButtons[0], tabButtons[1], tabButtons[2] };
   for (int i = 0; i < 4; i++) {
-    // 2D: en fila arriba del panel; 3D: en columna sobre el borde izquierdo de la pantalla
-    if (view2D) row[i]->SetPosition(PX + 0.2f + i * (BW + 0.3f), PY + 0.8f);
+    // celular: debajo del botón Acciones, arriba a la izquierda; PC: 2D en fila arriba del panel, 3D en columna a la izquierda
+    if (menuButton) row[i]->SetPosition(1.0f - side, 2.5f + BH + 1.0f + (i + 1) * (MH + 0.8f)); // el primero es Pausa
+    else if (view2D) row[i]->SetPosition(PX + 0.2f + i * (BW + 0.3f), PY + 0.8f);
     else row[i]->SetPosition(1.0f - side, 34 + i * (BH + 1.0f));
   }
+  if (menuButton) { // letra centrada y a la medida del botón (si no, ocupa todo el alto y "Formación" se sale)
+    menuButton->SetPosition(1.0f - side, 2.5f);
+    menuButton->SetToggled(menuOpen);
+    menuButton->SetTextSize(BH * 0.6f);
+    for (int i = 0; i < 4; i++) row[i]->SetTextSize(MH * 0.6f);
+    pauseButton->SetPosition(1.0f - side, 2.5f + BH + 1.0f);
+    pauseButton->SetTextSize(MH * 0.6f);
+  }
   for (int i = 0; i < 3; i++) tabButtons[i]->SetToggled(i == openTab);
+  buttonsShown = -1;
+}
+
+void BenchPanel::ToggleMenu() {
+  menuOpen = !menuOpen;
+  Layout();
+}
+
+// como el Esc o el botón de volver: GamePage abre el menú de pausa
+void BenchPanel::Pause() {
+  menuOpen = false;
+  Layout();
+  UserEventManager::GetInstance().PressKey(SDLK_ESCAPE);
 }
 
 void BenchPanel::Toggle2D() {
@@ -649,10 +683,11 @@ void BenchPanel::BuildTab() {
   // el foco no puede quedar en algo que se borra
   Gui2View *focus = windowManager->GetFocus();
   if (!focus || std::find(content.begin(), content.end(), focus) != content.end() || std::find(content.begin(), content.end(), focus->GetParent()) != content.end())
-    (openTab >= 0 ? tabButtons[openTab] : viewButton)->SetFocus();
+    (openTab >= 0 ? tabButtons[openTab] : menuButton ? menuButton : viewButton)->SetFocus();
   for (Gui2View *v : content) { v->Exit(); delete v; }
   content.clear();
   navigable.assign({ viewButton, tabButtons[0], tabButtons[1], tabButtons[2] });
+  if (menuButton) { navigable.push_back(menuButton); navigable.push_back(pauseButton); }
   tacticButtons.clear(); formationButtons.clear(); outButtons.clear(); energyBars.clear(); energyTier.clear(); ratingCaptions.clear();
   onPitch.clear(); bench.clear();
   selectedOut = -1;
@@ -660,33 +695,33 @@ void BenchPanel::BuildTab() {
   if (openTab < 0) return;
 
   const float x = PX + 1, w = PW - 2;
-  float y = PY + 5.5f;
+  float y = PY + (UiStyle::MOBILE ? 3.0f : 5.5f); // celular: las pestañas ya no van arriba del panel
   if (openTab == 0) {
     MatchBridge::Tactics &state = TacticsOf(teamID);
     const std::vector<TacticRow> &rows = TacticRows();
     tacticButtons.resize(rows.size());
     for (unsigned int r = 0; r < rows.size(); r++) {
-      NewCaption("bench_tl" + int_to_str(r), x, y, 2.2f, Tr(rows[r].es, rows[r].en), MUTED, true);
-      y += 2.5f;
+      NewCaption("bench_tl" + int_to_str(r), x, y, (2.2f * K), Tr(rows[r].es, rows[r].en), MUTED, true);
+      y += (2.5f * K);
       int n = rows[r].options.size();
       float bw = (w - (n - 1) * 0.4f) / n;
       for (int o = 0; o < n; o++) {
         const TacticOption &option = rows[r].options[o];
-        float bh = n > 3 ? 2.4f : 2.8f; // con 4 opciones la letra va más chica ("Contraataque" no entra)
-        Gui2Button *b = NewButton("bench_t" + int_to_str(r) + "_" + int_to_str(o), x + o * (bw + 0.4f), y + (2.8f - bh) * 0.5f, bw, bh, Tr(option.es, option.en), true);
+        float bh = n > 3 ? (2.4f * K) : (2.8f * K); // con 4 opciones la letra va más chica ("Contraataque" no entra)
+        Gui2Button *b = NewButton("bench_t" + int_to_str(r) + "_" + int_to_str(o), x + o * (bw + 0.4f), y + ((2.8f * K) - bh) * 0.5f, bw, bh, Tr(option.es, option.en), true);
         b->SetToggleable(true);
         b->SetToggled(state[rows[r].key] == option.value);
         b->sig_OnClick.connect(boost::bind(&BenchPanel::PickTactic, this, r, o));
         tacticButtons[r].push_back(b);
       }
-      y += 3.6f;
+      y += (3.6f * K);
     }
     hint->SetCaption(Tr("Se aplican al momento", "Applied right away"));
   } else if (openTab == 1) {
-    NewCaption("bench_fhead", x, y, 2.4f, Tr("Formación (7 de campo + arquero)", "Formation (7 outfield + keeper)"), GOLD, true);
-    y += 3.6f;
+    NewCaption("bench_fhead", x, y, (2.4f * K), (matchF11 ? Tr("Formación (10 de campo + arquero)", "Formation (10 outfield + keeper)") : Tr("Formación (7 de campo + arquero)", "Formation (7 outfield + keeper)")), GOLD, true);
+    y += (3.6f * K);
     for (int i = 0; i < Career::FORMATION_COUNT; i++) {
-      Gui2Button *b = NewButton("bench_f" + int_to_str(i), x, y + i * 4.2f, 14, 3.4f, Career::FORMATION_NAMES[i], true);
+      Gui2Button *b = NewButton("bench_f" + int_to_str(i), x, y + i * (4.2f * K), 14, (3.4f * K), Career::FormationName(i, matchF11), true);
       b->SetToggleable(true);
       b->SetToggled(i == FormationShown(match));
       b->sig_OnClick.connect(boost::bind(&BenchPanel::PickFormation, this, i));
@@ -700,28 +735,28 @@ void BenchPanel::BuildTab() {
       else if (p->GetCards() < 3 && !subbedOff.count(p)) bench.push_back(p);
     }
     int left = MatchBridge::SubstitutionsLeft(teamID);
-    NewCaption("bench_shead", x, y, 2.4f, Tr("En la cancha", "On the pitch"), GOLD, true);
-    NewCaption("bench_sen", x + 22.5f, y + 0.4f, 1.8f, Tr("ENERGÍA", "ENERGY"), MUTED, true);
-    NewCaption("bench_srt", x + 32.0f, y + 0.4f, 1.8f, Tr("NOTA", "RATING"), MUTED, true);
-    y += 3.2f;
+    NewCaption("bench_shead", x, y, (2.4f * K), Tr("En la cancha", "On the pitch"), GOLD, true);
+    NewCaption("bench_sen", x + 22.5f, y + 0.4f, (1.8f * K), Tr("ENERGÍA", "ENERGY"), MUTED, true);
+    NewCaption("bench_srt", x + 32.0f, y + 0.4f, (1.8f * K), Tr("NOTA", "RATING"), MUTED, true);
+    y += (3.2f * K);
     for (unsigned int i = 0; i < onPitch.size(); i++) {
       Player *p = onPitch[i];
-      Gui2Button *b = NewButton("bench_out" + int_to_str(i), x, y, 21.5f, 2.8f, ShortLabel(p) + "  " + RoleName(team->GetFormationEntry(p->GetID()).role), true);
+      Gui2Button *b = NewButton("bench_out" + int_to_str(i), x, y, 21.5f, (2.8f * K), ShortLabel(p) + "  " + RoleName(team->GetFormationEntry(p->GetID()).role), true);
       b->SetToggleable(true);
       b->sig_OnClick.connect(boost::bind(&BenchPanel::PickOut, this, i));
       outButtons.push_back(b);
-      NewImage("bench_eb" + int_to_str(i), x + 22.5f, y + 0.9f, 8, 1.0f, "media/menu/ui/grey.png", true);
-      energyBars.push_back(NewImage("bench_ef" + int_to_str(i), x + 22.5f, y + 0.9f, 8, 1.0f, "media/menu/ui/green.png", true));
+      NewImage("bench_eb" + int_to_str(i), x + 22.5f, y + (0.9f * K), 8, (1.0f * K), "media/menu/ui/grey.png", true);
+      energyBars.push_back(NewImage("bench_ef" + int_to_str(i), x + 22.5f, y + (0.9f * K), 8, (1.0f * K), "media/menu/ui/green.png", true));
       energyTier.push_back(2);
-      ratingCaptions.push_back(NewCaption("bench_r" + int_to_str(i), x + 32.0f, y + 0.2f, 2.4f, "", Vector3(244, 245, 247), true));
-      y += 3.3f;
+      ratingCaptions.push_back(NewCaption("bench_r" + int_to_str(i), x + 32.0f, y + 0.2f, (2.4f * K), "", Vector3(244, 245, 247), true));
+      y += (3.3f * K);
     }
-    y += 0.6f;
-    NewCaption("bench_bhead", x, y, 2.4f, Tr("Suplentes", "Bench") + "   ·   " + Tr("quedan ", "") + int_to_str(left) + Tr(" cambios", " subs left"), GOLD, true);
-    y += 3.0f;
-    float rowH = std::min(3.3f, (PY + PH - 4.0f - y) / std::max(1.0f, std::ceil(bench.size() / 2.0f)));
+    y += (0.6f * K);
+    NewCaption("bench_bhead", x, y, (2.4f * K), Tr("Suplentes", "Bench") + "   ·   " + Tr("quedan ", "") + int_to_str(left) + Tr(" cambios", " subs left"), GOLD, true);
+    y += (3.0f * K);
+    float rowH = std::min((3.3f * K), (PY + PH - (4.0f * K) - y) / std::max(1.0f, std::ceil(bench.size() / 2.0f)));
     for (unsigned int i = 0; i < bench.size(); i++) {
-      Gui2Button *b = NewButton("bench_in" + int_to_str(i), x + (i % 2) * (w * 0.5f + 0.2f), y + (i / 2) * rowH, w * 0.5f - 0.2f, std::min(2.8f, rowH - 0.4f), ShortLabel(bench[i]) + "  " + RoleName(team->GetFormationEntry(bench[i]->GetID()).role), true);
+      Gui2Button *b = NewButton("bench_in" + int_to_str(i), x + (i % 2) * (w * 0.5f + 0.2f), y + (i / 2) * rowH, w * 0.5f - 0.2f, std::min((2.8f * K), rowH - 0.4f), ShortLabel(bench[i]) + "  " + RoleName(team->GetFormationEntry(bench[i]->GetID()).role), true);
       b->sig_OnClick.connect(boost::bind(&BenchPanel::PickIn, this, i));
       if (left <= 0) b->SetActive(false);
     }
@@ -739,7 +774,7 @@ void BenchPanel::PickFormation(int index) {
   ApplyFormation(match->GetTeam(teamID), index);
   FormationShown(match) = index;
   for (unsigned int i = 0; i < formationButtons.size(); i++) formationButtons[i]->SetToggled((int)i == index);
-  match->SpamMessage(Tr("Nueva formación: ", "New formation: ") + Career::FORMATION_NAMES[index], 2500);
+  match->SpamMessage(Tr("Nueva formación: ", "New formation: ") + Career::FormationName(index, matchF11), 2500);
 }
 
 void BenchPanel::PickOut(int index) {
@@ -829,7 +864,15 @@ void BenchPanel::Process() {
 
   // en la presentación (hinchas, túnel) no se ven los botones del banco, como en el FIFA/PES
   bool intro = Intro::Active() && !view2D;
-  if (intro == viewButton->IsVisible()) for (Gui2Button *b : { viewButton, tabButtons[0], tabButtons[1], tabButtons[2] }) { if (intro) b->Hide(); else b->Show(); }
+  if (menuButton) { // celular: 0 nada, 1 solo el botón Acciones, 2 desplegado
+    int shown = intro ? 0 : menuOpen ? 2 : 1;
+    if (shown != buttonsShown) {
+      buttonsShown = shown;
+      if (shown) menuButton->Show(); else menuButton->Hide();
+      for (Gui2Button *b : { pauseButton, viewButton, tabButtons[0], tabButtons[1], tabButtons[2] }) { if (shown == 2) b->Show(); else b->Hide(); }
+      if (shown != 2 && windowManager->GetFocus() != menuButton && std::find(content.begin(), content.end(), windowManager->GetFocus()) == content.end()) menuButton->SetFocus();
+    }
+  } else if (intro == viewButton->IsVisible()) for (Gui2Button *b : { viewButton, tabButtons[0], tabButtons[1], tabButtons[2] }) { if (intro) b->Hide(); else b->Show(); }
 
   unsigned int now = SDL_GetTicks();
   if (openTab == 2 && now - lastRefresh_ms > 1000) {
@@ -839,7 +882,7 @@ void BenchPanel::Process() {
       float energy = clamp(onPitch[i]->GetFatigueFactorInv(), 0.0f, 1.0f);
       int tier = energy >= 0.6f ? 2 : energy >= 0.35f ? 1 : 0;
       if (tier != energyTier[i]) { energyTier[i] = tier; energyBars[i]->LoadImage(std::string("media/menu/ui/") + colors[tier] + ".png"); }
-      energyBars[i]->SetSize(std::max(0.2f, 8 * energy), 1.0f);
+      energyBars[i]->SetSize(std::max(0.2f, 8 * energy), 1.0f * K);
       float rating = RatingOf(onPitch[i]);
       char buf[8];
       snprintf(buf, sizeof(buf), "%.1f", rating);

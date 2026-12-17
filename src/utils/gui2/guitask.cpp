@@ -84,7 +84,7 @@ namespace blunted {
     float px = (tx - x0) * 100.0f / w0, py = (ty - y0) * 100.0f / h0;
     Gui2View *hit = HitView(windowManager->GetRoot(), px, py);
     Log(e_Notice, "Gui2Task", "Tap", "toque " + real_to_str(px) + "% " + real_to_str(py) + "% -> " + (hit ? hit->GetName() : std::string("nada")));
-    if (!hit) return;
+    if (!hit) { UserEventManager::GetInstance().PressKey(SDLK_SPACE); return; } // en lo vacío: Espacio (pasa la portada y la presentación del partido; en el resto no hace nada)
     if (windowManager->GetFocus() != hit) hit->SetFocus();
     if (dynamic_cast<Gui2EditLine*>(hit)) { SDL_StartTextInput(); return; } // campo de texto: abre el teclado
     SDL_Keycode key = SDLK_RETURN;

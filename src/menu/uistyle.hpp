@@ -11,6 +11,13 @@ namespace UiStyle {
 
   const blunted::Vector3 GOLD(212, 167, 58), MUTED(154, 161, 174), WHITE(244, 245, 247);
 
+  // celular: la pantalla entera (apaisada y ancha) con letra y botones grandes para tocar
+#ifdef __ANDROID__
+  const bool MOBILE = true;
+#else
+  const bool MOBILE = false;
+#endif
+
   blunted::Gui2Image *Image(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float w, float h, const std::string &file);
   blunted::Gui2Image *Panel(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float w, float h);
   blunted::Gui2Caption *Text(blunted::Gui2WindowManager *wm, blunted::Gui2View *parent, const std::string &name, float x, float y, float h, const std::string &text, const blunted::Vector3 &color = WHITE);

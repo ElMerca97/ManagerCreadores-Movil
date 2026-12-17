@@ -21,10 +21,12 @@ namespace blunted {
     windowManager->GetCoordinates(x_percent, y_percent, width_percent, height_percent, x, y, w, h);
     image = windowManager->CreateImage2D(name + "bg", w, h, true);
 
-    Gui2Caption *captionView = new Gui2Caption(windowManager, name + "caption", 1, 0.3, width_percent, 2.5, caption);
+    // letra y escudos según el alto del selector (con 30, como en PC: letra 2.5 y escudos de 10)
+    const float t = height_percent / 12.0f;
+    Gui2Caption *captionView = new Gui2Caption(windowManager, name + "caption", 1, 0.3, width_percent, t, caption);
     this->AddView(captionView);
     captionView->Show();
-    selectedCaption = new Gui2Caption(windowManager, name + "selectedcaption", 1, height_percent * 0.83, width_percent, 2.5, "empty");
+    selectedCaption = new Gui2Caption(windowManager, name + "selectedcaption", 1, height_percent * 0.83, width_percent, t, "empty");
     this->AddView(selectedCaption);
     selectedCaption->Show();
 
@@ -99,7 +101,7 @@ namespace blunted {
         // only resize internals, for speed (no texture recreate)
         float iw, ih; // el escudo ya tiene su tamaño (LoadLogo): centrado
         entries.at(i).icon->GetSize(iw, ih);
-        entries.at(i).icon->SetPosition(xpos - iw * 0.5, (2.8f + height_percent * 0.83f) * 0.5f - ih * 0.5);
+        entries.at(i).icon->SetPosition(xpos - iw * 0.5, (height_percent / 12.0f + 0.3f + height_percent * 0.83f) * 0.5f - ih * 0.5);
         entries.at(i).icon->SetZoom(size, size);
       } else {
         entries.at(i).icon->SetPosition(100, 100);
@@ -131,9 +133,10 @@ namespace blunted {
     Gui2IconSelectorEntry entry;
     entry.caption = caption;
     entry.id = id;
-    entry.icon = new Gui2Image(windowManager, name + "_entry_" + id, 0, 0, 8, 10);
+    const float base = height_percent / 3.0f;
+    entry.icon = new Gui2Image(windowManager, name + "_entry_" + id, 0, 0, base * 0.8f, base);
     // un 25% más grande, salvo que no quepa entre el título (arriba) y el nombre (abajo)
-    entry.icon->LoadLogo(imageFile, std::min(1.25f, (height_percent * 0.83f - 2.8f) / 10.0f));
+    entry.icon->LoadLogo(imageFile, std::min(1.25f, (height_percent * 0.83f - height_percent / 12.0f - 0.3f) / base));
     AddView(entry.icon);
     entry.icon->Show();
     entries.push_back(entry);

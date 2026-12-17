@@ -13,6 +13,11 @@
 
 using namespace blunted;
 
+#ifdef __ANDROID__
+// controles táctiles del partido (MainActivity): 0 sin controles (menús), 1 atacando, 2 defendiendo, 3 partido desde el banco
+void SetTouchPadMode(int mode);
+#endif
+
 class HIDKeyboard : public IHIDevice {
 
   public:

@@ -21,6 +21,7 @@ namespace blunted {
       virtual ~Gui2Radar();
 
       void ReloadAvatars(int teamID, unsigned int playerCount);
+      float DotW() const;
 
       virtual void Process();
       virtual void Put();

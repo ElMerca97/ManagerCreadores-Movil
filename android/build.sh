@@ -35,11 +35,13 @@ if [ "$STEP" = apk ] || [ "$STEP" = all ]; then
   cmd //c "$(w "$BT/d8.bat")" --release --min-api 28 --lib "$(w "$JAR")" --output "$(w "$B")" $(find "$B/classes" -name '*.class' | while read -r f; do w "$f"; done)
   # datos del juego (versión lite: sin video de intro ni música de menú)
   cp -r "$R/data/." "$B/assets/"
-  rm -rf "$B/assets/media/intro" "$B/assets/media/music"
+  # ni el estadio del amistoso ("Estadio Mundial"): en la lite solo hay carrera
+  rm -rf "$B/assets/media/intro" "$B/assets/media/music" "$B/assets/media/objects/stadiums/test"
   # escudos y camisetas de la liga Reales (no están en git): del juego de PC
   [ -d /c/dev/ManagerCreadores/data/databases/default/images_teams/reales ] && \
     cp -r /c/dev/ManagerCreadores/data/databases/default/images_teams/reales/. "$B/assets/databases/default/images_teams/reales/"
-  (cd "$B/assets" && { date +%Y%m%d%H%M%S; find . -type f | sed 's|^\./||'; } > "$B/assets.txt") && mv "$B/assets.txt" "$B/assets/"
+  # assets.txt = lo que se copia al celular la primera vez; los modelos .ase (300 MB) no: el juego los lee del APK
+  (cd "$B/assets" && { date +%Y%m%d%H%M%S; find . -type f ! -name "*.ase" | sed 's|^\./||'; } > "$B/assets.txt") && mv "$B/assets.txt" "$B/assets/"
   # recursos + manifiesto + assets
   "$BT/aapt2.exe" compile --dir "$(w "$A/res")" -o "$(w "$B/res.zip")"
   "$BT/aapt2.exe" link --debug-mode -I "$(w "$JAR")" --manifest "$(w "$A/AndroidManifest.xml")" \

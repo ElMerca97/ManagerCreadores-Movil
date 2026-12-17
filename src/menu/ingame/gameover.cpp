@@ -12,6 +12,7 @@
 #include "../legend.hpp"
 #include "../gameplan.hpp"
 #include "../matchbridge.hpp"
+#include "../uistyle.hpp"
 
 namespace {
   float shownRating = 6.0f; // la nota que se muestra al final es la que se guarda (después del pitazo la cuenta seguía)
@@ -56,9 +57,11 @@ GameOverPage::GameOverPage(Gui2WindowManager *windowManager, const Gui2PageData 
     note->Show();
   }
 
-  buttonOkay = new Gui2Button(windowManager, "button_gameover_ok", 40, 82, 20, 3, Tr("Continuar", "Continue"));
+  buttonOkay = UiStyle::MOBILE ? new Gui2Button(windowManager, "button_gameover_ok", 38, 82, 24, 10, Tr("Continuar", "Continue")) // celular: grande para tocar
+                                : new Gui2Button(windowManager, "button_gameover_ok", 40, 82, 20, 3, Tr("Continuar", "Continue"));
   this->AddView(buttonOkay);
   buttonOkay->Show();
+  if (UiStyle::MOBILE) buttonOkay->SetTextSize(5);
   buttonOkay->sig_OnClick.connect(boost::bind(&GameOverPage::GoMainMenu, this));
 
   float possession1 = match->GetMatchData()->GetPossessionTime_ms(0);

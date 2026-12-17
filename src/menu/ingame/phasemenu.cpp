@@ -55,12 +55,14 @@ MatchPhasePage::MatchPhasePage(Gui2WindowManager *windowManager, const Gui2PageD
   clockCaption->SetPosition(50 - clockCaption->GetTextWidthPercent() * 0.5f, 21.6f);
 
   // opciones
-  UiStyle::Panel(windowManager, this, "phase_menu_panel", 8, 27, 30, 63);
-  buttonNext = new Gui2Button(windowManager, "button_next", 0, 0, 26, 4.2, start);
+  const bool m = UiStyle::MOBILE; // celular: botones más altos para tocar
+  const float bh = m ? 6.8f : 4.2f;
+  UiStyle::Panel(windowManager, this, "phase_menu_panel", 8, 27, 30, m ? 69 : 63);
+  buttonNext = new Gui2Button(windowManager, "button_next", 0, 0, 26, bh, start);
   buttonNext->sig_OnClick.connect(boost::bind(&MatchPhasePage::ContinueGame, this));
   std::vector<Gui2Button*> order = { buttonNext };
   auto addButton = [&](const std::string &name, const std::string &caption) {
-    Gui2Button *button = new Gui2Button(windowManager, name, 0, 0, 26, 4.2, caption);
+    Gui2Button *button = new Gui2Button(windowManager, name, 0, 0, 26, bh, caption);
     order.push_back(button);
     return button;
   };
@@ -92,11 +94,12 @@ MatchPhasePage::MatchPhasePage(Gui2WindowManager *windowManager, const Gui2PageD
   add("button_settings", Tr("Ajustes", "Settings"), &MatchPhasePage::GoSettings);
   add("button_quit", Tr("Abandonar partido", "Forfeit match"), &MatchPhasePage::GoPreQuit);
 
-  grid = new Gui2Grid(windowManager, "grid", 10, 30, 26, order.size() * 6.2f);
+  grid = new Gui2Grid(windowManager, "grid", 10, 30, 26, order.size() * (bh + 2.0f));
   for (size_t i = 0; i < order.size(); i++) grid->AddView(order[i], i, 0);
-  grid->UpdateLayout(0.5);
+  grid->UpdateLayout(m ? 0.35f : 0.5f);
   this->AddView(grid);
   grid->Show();
+  if (m) for (Gui2Button *b : order) b->SetTextSize(3.8f);
 
   // estadísticas
   UiStyle::Panel(windowManager, this, "phase_stats_panel", 41, 27, 51, 63);

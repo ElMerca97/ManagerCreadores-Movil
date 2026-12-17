@@ -138,16 +138,18 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
 
       } else if (actionButton == e_ButtonFunction_ShortPass) {
 
+        // Habilidad mientras se carga el pase (en el celular, deslizar PASE hacia arriba) = pase alto o centro
+        bool lob = heldSkill && !match->IsInSetPiece();
         PlayerCommand command;
-        command.desiredFunctionType = e_FunctionType_ShortPass;
+        command.desiredFunctionType = lob ? e_FunctionType_HighPass : e_FunctionType_ShortPass;
         command.useDesiredMovement = false;
         command.useDesiredLookAt = false;
 
-        float inputPower = clamp(pow(gaugeFactor, 0.7f), 0.01f, 1.0f);
+        float inputPower = clamp(pow(gaugeFactor, lob ? 0.55f : 0.7f), 0.01f, 1.0f);
         command.touchInfo.inputDirection = inputDirection;
         command.touchInfo.inputPower = inputPower;
-        command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_shortpass_autodirection", _default_ShortPass_AutoDirection);
-        command.touchInfo.autoPowerBias = GetConfiguration()->GetReal("gameplay_shortpass_autopower", _default_ShortPass_AutoPower);
+        command.touchInfo.autoDirectionBias = lob ? GetConfiguration()->GetReal("gameplay_highpass_autodirection", _default_HighPass_AutoDirection) : GetConfiguration()->GetReal("gameplay_shortpass_autodirection", _default_ShortPass_AutoDirection);
+        command.touchInfo.autoPowerBias = lob ? GetConfiguration()->GetReal("gameplay_highpass_autopower", _default_HighPass_AutoPower) : GetConfiguration()->GetReal("gameplay_shortpass_autopower", _default_ShortPass_AutoPower);
         AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer);
         if (Aim::For(CastPlayer()) && Aim::Ground()) { // córner / tiro libre lejano: al círculo
           command.touchInfo.desiredDirection = (Aim::Target() - CastPlayer()->GetPosition()).Get2D().GetNormalized(command.touchInfo.desiredDirection);

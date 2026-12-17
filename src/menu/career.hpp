@@ -6,7 +6,9 @@
 // Mientras la carrera está abierta, GetDB() apunta a esa copia: así el partido usa la alineación,
 // la formación y la táctica guardadas, y el entrenamiento cambia el nivel (base_stat) de los jugadores.
 //
-// Temporada (20 clubes): Supercopa (campeón vs. ganador de la Copa del año anterior), Apertura (todos contra
+// Dos campeonatos que no se mezclan: la Liga Creadores (league_id 1) y la de los clubes reales (3), cada una con sus
+// 20 clubes y los mismos torneos; arranca con 3 amistosos al azar y termina con la Final de Campeones entre los dos.
+// Temporada (20 clubes por liga): Supercopa (campeón vs. ganador de la Copa del año anterior), Apertura (todos contra
 // todos, 19 fechas), Intermedio (2 grupos de 10 según el Apertura y final), Clausura (19 fechas, localías al
 // revés), Copa Creadores (eliminación directa: previa de 8, octavos, cuartos, semis y final, entre las fechas)
 // y la Definición: semifinal Apertura vs. Clausura y final contra el primero de la Tabla Anual (Apertura +
@@ -20,7 +22,9 @@
 
 namespace Career {
 
-  enum Comp { C_Apertura = 1, C_Intermedio, C_Clausura, C_Copa, C_Supercopa, C_Definicion, C_Anual, C_Count };
+  // C_Amistoso: la pretemporada (sólo el club del usuario, rivales al azar de las dos ligas; no suman a tablas ni goleadores).
+  // C_Final: al terminar la temporada, el campeón de la Liga Creadores contra el de los clubes reales
+  enum Comp { C_Apertura = 1, C_Intermedio, C_Clausura, C_Copa, C_Supercopa, C_Definicion, C_Anual, C_Amistoso, C_Final, C_Count };
   enum AwardKind { A_Balon, A_Bota, A_Guante, A_Joven, A_Defensor, A_Tecnico, A_Bimestre, A_Count }; // A_Bimestre: cada 2 meses, el que más seguidores ganó
 
   struct Fixture {
@@ -55,14 +59,17 @@ namespace Career {
   struct Follower { int player = 0, team = 0, total = 0, last = 0, period = 0; float rating = 0; }; // last: lo del último partido; period: lo del bimestre
   struct Record { int played = 0, won = 0, drawn = 0, lost = 0, goalsFor = 0, goalsAgainst = 0; };
 
-  extern const char *FORMATION_NAMES[];
-  extern const int FORMATION_COUNT;
+  extern const int FORMATION_COUNT; // las mismas 5 en F8 y en F11
+  const char *FormationName(int index, bool f11);
+  int Outfield(bool f11);   // jugadores de campo: 7 en F8, 10 en F11
+  bool IsF11();             // la carrera abierta se juega en fútbol 11
+  int Starters();           // titulares de la carrera abierta (arquero incluido)
   extern const char *STYLE_NAMES[];
   extern const int STYLE_COUNT;
 
   bool SaveExists();
   bool IsActive();
-  void New(int clubID);   // copia la base de datos, arma la temporada 2027 (ya empezada) y abre la carrera
+  void New(bool f11, int clubID);   // copia la base de datos, arma la temporada 2027 (ya empezada) y abre la carrera
   void Open();            // abre la partida guardada
   void Close();           // vuelve a la base de datos original
 
@@ -119,8 +126,8 @@ namespace Career {
   std::vector<SquadPlayer> Squad();
   void SwapPlayers(int playerID1, int playerID2);
   int Formation();
-  void FormationSlot(int formation, int slot, float &x, float &y); // slot 0..6 (sin arquero); x 0 arco propio .. 1 rival, y 0 izq .. 1 der
-  const char *FormationRole(int formation, int slot); // "CB", "CM", ...
+  void FormationSlot(int formation, int slot, float &x, float &y, bool f11); // slot 0..Outfield-1 (sin arquero); x 0 arco propio .. 1 rival, y 0 izq .. 1 der
+  const char *FormationRole(int formation, int slot, bool f11); // "CB", "CM", ...
   void SetFormation(int index);
   int Style();
   void SetStyle(int index);

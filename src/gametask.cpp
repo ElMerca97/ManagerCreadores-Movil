@@ -15,6 +15,8 @@
 #include "managers/usereventmanager.hpp"
 #include "onthepitch/intro.hpp"
 #include "menu/music.hpp"
+#include "managers/environmentmanager.hpp"
+#include <chrono>
 
 // Velocidad del partido como en ManagerCreadores_Final (MatchConfig.SPEEDS, teclas 1-5): se procesan varios pasos
 // de 10 ms del partido por cada paso real. La lee match.cpp para mostrarla en el marcador.
@@ -133,6 +135,9 @@ void GameTask::GetPhase() {
   if (menuScene) menuScene->Get();
 }
 
+static double measurePut_ms = 0; // medición: cuánto ocupa el pase al 3D (mismo hilo que la simulación)
+static unsigned long measurePuts = 0;
+
 void GameTask::ProcessPhase() {
 
   for (unsigned int i = 0; i < GetControllers().size(); i++) {
@@ -159,9 +164,38 @@ void GameTask::ProcessPhase() {
       if (skip) Intro::Skip(match);
     }
     // en pausa (menús, repeticiones) un solo paso: el partido no avanza y no hace falta repetir
-    for (int step = 0; step < creadoresSpeed; step++) {
+    static unsigned long measureStart_ms = 0, measureSteps = 0, measureTicks = 0;
+    static double measureBusy_ms = 0;
+    unsigned long t0 = EnvironmentManager::GetInstance().GetTime_ms();
+    auto c0 = std::chrono::steady_clock::now();
+    // a velocidad normal el partido sigue al reloj: si el ciclo llegó tarde (en el celular cada ciclo, con el menú 2D y
+    // el pase al 3D, tarda más de los 10 ms de un paso) se hacen pasos de más para alcanzarlo; si no, se veía en cámara lenta
+    static unsigned long lastCycle_ms = 0;
+    static long debt_ms = 0;
+    int baseSteps = 1;
+    if (creadoresSpeed == 1 && !match->GetPause()) {
+      long elapsed = lastCycle_ms ? (long)(t0 - lastCycle_ms) : 10;
+      debt_ms = elapsed > 250 ? 10 : debt_ms + elapsed; // un tirón largo (carga, menú) no se recupera de golpe
+      baseSteps = std::max(1, std::min(3, (int)(debt_ms / 10)));
+      debt_ms = std::max(-20L, debt_ms - baseSteps * 10); // siempre al menos un paso; adelantado no se acumula
+    } else debt_ms = 0;
+    lastCycle_ms = t0;
+    if (match->GetPause()) baseSteps = 1;
+    for (int step = 0; step < creadoresSpeed * baseSteps; step++) {
       match->Process();
+      measureSteps++;
       if (match->GetPause()) break;
+    }
+    // medición: pasos de simulación por segundo (deberían ser 100 x velocidad) y cuánto tarda cada uno
+    measureBusy_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
+    measureTicks++;
+    if (!measureStart_ms) measureStart_ms = t0;
+    if (t0 - measureStart_ms >= 5000) {
+      Log(e_Notice, "GameTask", "Simulacion", "pasos/s " + int_to_str(measureSteps * 1000 / (t0 - measureStart_ms)) + "  ciclos/s " + int_to_str(measureTicks * 1000 / (t0 - measureStart_ms)) +
+          "  ms/paso " + real_to_str(measureSteps ? measureBusy_ms / measureSteps : 0) + "  velocidad x" + int_to_str(creadoresSpeed) +
+          "  put/s " + int_to_str(measurePuts * 1000 / (t0 - measureStart_ms)) + "  ms/put " + real_to_str(measurePuts ? measurePut_ms / measurePuts : 0));
+      measurePut_ms = 0; measurePuts = 0;
+      measureStart_ms = t0; measureSteps = 0; measureTicks = 0; measureBusy_ms = 0;
     }
 
     matchPutBufferMutex.lock();
@@ -179,6 +213,7 @@ void GameTask::ProcessPhase() {
 }
 
 void GameTask::PutPhase() {
+  auto putStart = std::chrono::steady_clock::now();
 
   std::vector < boost::intrusive_ptr<UpdateFullbodyModel> > updateFullbodyModels;
   std::vector < boost::intrusive_ptr<UploadFullbodyModel> > uploadFullbodyModels;
@@ -208,7 +243,7 @@ void GameTask::PutPhase() {
     }
 
     //printf("%i players, %i threads.\n", playersToProcess.size(), threadCount);
-    unsigned int playersPerThread = 7;
+    unsigned int playersPerThread = 2; // de a 2 por tarea: en el celular la mitad de los núcleos son lentos y se esperaba al que tocaba uno de esos
     unsigned int playerStartIndex = 0;
     while (playerStartIndex < playersToProcess.size()) {
       std::vector<PlayerBase*> playersToProcessInThread;
@@ -260,5 +295,6 @@ void GameTask::PutPhase() {
   menuSceneLifetimeMutex.lock();
   if (menuScene) menuScene->Put();
   menuSceneLifetimeMutex.unlock();
-
+  measurePut_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - putStart).count();
+  measurePuts++;
 }

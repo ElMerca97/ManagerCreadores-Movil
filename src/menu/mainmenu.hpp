@@ -130,6 +130,7 @@ class MainMenuPage : public Gui2Page {
     unsigned long riseStart = 0;
     float cardX = 0;
     std::vector<Gui2Image*> backgrounds;
+    std::vector<int> shown; // por pestaña, cuál de las opciones es (en el celular hay menos)
     Gui2Grid *row = 0;
     std::string shownTrack;
 

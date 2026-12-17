@@ -24,7 +24,7 @@ namespace blunted {
     bg->LoadImage("media/menu/radar/radar.png");
     bg->Show();
 
-    ball = new Gui2Image(windowManager, "radar_ball", 0, 0, 1, 1.2);
+    ball = new Gui2Image(windowManager, "radar_ball", 0, 0, 1.25f / windowManager->GetAspectRatio(), 1.2); // redondos en cualquier pantalla (en 5:4, 1 x 1,2)
     this->AddView(ball);
     ball->LoadImage("media/menu/radar/ball.png");
     ball->Show();
@@ -35,6 +35,9 @@ namespace blunted {
   Gui2Radar::~Gui2Radar() {
   }
 
+  // ancho de los puntos de los jugadores: 1,2 en 5:4, más angosto en pantallas más anchas, así quedan redondos
+  float Gui2Radar::DotW() const { return 1.5f / windowManager->GetAspectRatio(); }
+
   void Gui2Radar::ReloadAvatars(int teamID, unsigned int playerCount) {
 
     if (teamID == 0) {
@@ -44,7 +47,7 @@ namespace blunted {
       }
       team1avatars.clear();
       for (unsigned int i = 0; i < playerCount; i++) {
-        Gui2Image *avatar = new Gui2Image(windowManager, "radar_avatar_" + int_to_str(teamID) + "_" + int_to_str(i), 0, 0, 1.2, 1.6);
+        Gui2Image *avatar = new Gui2Image(windowManager, "radar_avatar_" + int_to_str(teamID) + "_" + int_to_str(i), 0, 0, DotW(), 1.6);
         this->AddView(avatar);
         avatar->LoadImage("media/menu/radar/p1.png");
         avatar->Show();
@@ -60,7 +63,7 @@ namespace blunted {
       }
       team2avatars.clear();
       for (unsigned int i = 0; i < playerCount; i++) {
-        Gui2Image *avatar = new Gui2Image(windowManager, "radar_avatar_" + int_to_str(teamID) + "_" + int_to_str(i), 0, 0, 1.2, 1.6);
+        Gui2Image *avatar = new Gui2Image(windowManager, "radar_avatar_" + int_to_str(teamID) + "_" + int_to_str(i), 0, 0, DotW(), 1.6);
         this->AddView(avatar);
         avatar->LoadImage("media/menu/radar/p2.png");
         avatar->Show();
@@ -79,7 +82,7 @@ namespace blunted {
     Vector3 pos2d = position * Vector3(1 / (pitchHalfW * 2), - (1 / (pitchHalfH * 2)), 0);
     pos2d = pos2d + Vector3(0.5, 0.5, 0);
     pos2d = pos2d * Vector3(0.96f, 0.96f, 0) + Vector3(0.02f, 0.02f, 0); // margin
-    ball->SetPosition(pos2d.coords[0] * width_percent - 0.5f, pos2d.coords[1] * height_percent - 0.6f);
+    ball->SetPosition(pos2d.coords[0] * width_percent - 0.625f / windowManager->GetAspectRatio(), pos2d.coords[1] * height_percent - 0.6f);
 
     // get player positions
     std::vector<Player*> team1players;
@@ -97,7 +100,7 @@ namespace blunted {
       pos2d = pos2d + Vector3(0.5, 0.5, 0);
       pos2d = pos2d * Vector3(0.96f, 0.96f, 0) + Vector3(0.02f, 0.02f, 0); // margin
 
-      team1avatars.at(i)->SetPosition(pos2d.coords[0] * width_percent - 0.6f, pos2d.coords[1] * height_percent - 0.8f);
+      team1avatars.at(i)->SetPosition(pos2d.coords[0] * width_percent - DotW() * 0.5f, pos2d.coords[1] * height_percent - 0.8f);
     }
 
     for (unsigned int i = 0; i < team2players.size(); i++) {
@@ -106,7 +109,7 @@ namespace blunted {
       pos2d = pos2d + Vector3(0.5, 0.5, 0);
       pos2d = pos2d * Vector3(0.96f, 0.96f, 0) + Vector3(0.02f, 0.02f, 0); // margin
 
-      team2avatars.at(i)->SetPosition(pos2d.coords[0] * width_percent - 0.6f, pos2d.coords[1] * height_percent - 0.8f);
+      team2avatars.at(i)->SetPosition(pos2d.coords[0] * width_percent - DotW() * 0.5f, pos2d.coords[1] * height_percent - 0.8f);
     }
 
   }

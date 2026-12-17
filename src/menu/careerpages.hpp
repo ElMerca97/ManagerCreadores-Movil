@@ -8,6 +8,7 @@
 #include "utils/gui2/widgets/caption.hpp"
 #include "utils/gui2/widgets/grid.hpp"
 #include "utils/gui2/widgets/iconselector.hpp"
+#include "utils/gui2/widgets/choice.hpp"
 #include "career.hpp"
 #include "widgets/playercard.hpp"
 
@@ -26,6 +27,7 @@ class CareerNewPage : public Gui2Page {
     void GoStart();
   protected:
     Gui2IconSelector *selector;
+    Gui2Choice *format;
 };
 
 class CareerPage : public Gui2Page {
@@ -46,6 +48,7 @@ class CareerTablePage : public Gui2Page {
   public:
     CareerTablePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData);
     virtual void ProcessWindowingEvent(WindowingEvent *event);
+    void Go(int newView); // celular: las pestañas de arriba
     static int view;
 };
 

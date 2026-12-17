@@ -189,10 +189,11 @@ namespace blunted {
     while (visibleGeometryIter != visibleGeometry.end()) {
       boost::intrusive_ptr<GraphicsGeometry_GeometryInterpreter> interpreter = static_pointer_cast<GraphicsGeometry_GeometryInterpreter>((*visibleGeometryIter)->GetInterpreter(e_SystemType_Graphics));
 
+      if (!interpreter) { visibleGeometryIter++; continue; } // igual que en la cámara
       (*visibleGeometryIter)->LockSubject();
 
       // add buffers to visible geometry queue
-      interpreter->GetVertexBufferQueue(caller->shadowMaps.at(index).visibleGeometry);
+      if (!interpreter->GetVertexBufferQueue(caller->shadowMaps.at(index).visibleGeometry)) { (*visibleGeometryIter)->UnlockSubject(); visibleGeometryIter++; continue; }
 
       // unlocksubject used to be here
 

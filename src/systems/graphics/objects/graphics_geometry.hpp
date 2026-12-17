@@ -55,7 +55,7 @@ namespace blunted {
       inline virtual void OnRotate(const Quaternion &rotation);
       virtual void OnSynchronize();
 
-      virtual void GetVertexBufferQueue(std::deque<VertexBufferQueueEntry> &queue);
+      virtual bool GetVertexBufferQueue(std::deque<VertexBufferQueueEntry> &queue); // false: objeto ya borrado en otro hilo, no agrega nada
 
       inline virtual void OnPoke();
 

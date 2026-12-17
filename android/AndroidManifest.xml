@@ -18,6 +18,8 @@
         android:hardwareAccelerated="true">
         <!-- sin esto el acelerómetro aparece como un mando y mueve el foco de los menús -->
         <meta-data android:name="SDL_ENV.SDL_ACCELEROMETER_AS_JOYSTICK" android:value="0" />
+        <!-- para medir con simpleperf desde la PC dónde se va el tiempo del partido (no cambia nada para quien juega) -->
+        <profileable android:shell="true" />
         <activity android:name=".MainActivity"
             android:label="@string/app_name"
             android:alwaysRetainTaskState="true"

@@ -31,6 +31,15 @@ namespace blunted {
       virtual Gui2Caption *GetCaptionWidget() { return captionView; }
       virtual std::string GetCaption() { return captionView->GetCaption(); }
       virtual void SetCaption(const std::string &caption) { captionView->SetCaption(caption); }
+      // texto de alto h centrado en el botón (los botones grandes del celular): si no, la letra ocupa todo el alto
+      void SetTextSize(float h) {
+        float room = width_percent - 1.6f;
+        captionView->SetSize(width_percent, h);
+        captionView->Redraw();
+        float tw = captionView->GetTextWidthPercent();
+        if (tw > room) { h *= room / tw; captionView->SetSize(width_percent, h); captionView->Redraw(); tw = captionView->GetTextWidthPercent(); } // si no entra, más chica
+        captionView->SetPosition(std::max(0.6f, (width_percent - tw) * 0.5f), (height_percent - h) * 0.5f);
+      }
 
       virtual void Process();
 

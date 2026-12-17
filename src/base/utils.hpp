@@ -45,7 +45,10 @@ namespace blunted {
 
   // ----- load .ase file into a tree
   s_tree *tree_load(const std::string asefile);
-  s_tree *tree_readblock(std::ifstream &datafile);
+  s_tree *tree_readblock(std::istream &datafile);
+  // archivos de datos leídos con SDL: en Android también los encuentra dentro del APK (los .ase no se copian al celular)
+  bool asset_read(const std::string &filename, std::string &data);
+  bool asset_exists(const std::string &filename);
 
   // tree structure utility functions
   const s_treeentry *treeentry_find(const s_tree *tree, const std::string needle);

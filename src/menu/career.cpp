@@ -24,6 +24,7 @@ namespace Career {
   // Formaciones F8 (arquero + 7, gamedefines playerNum), las de Final y del importador. x: 0 arco propio .. 1 arco rival; y: 0 izq .. 1 der.
   struct Slot { const char *role; float x, y; };
   const char *FORMATION_NAMES[] = { "3-2-2", "3-3-1", "2-3-2", "3-1-3", "2-4-1" };
+  const char *FORMATION_NAMES11[] = { "4-4-2", "4-3-3", "4-2-3-1", "3-5-2", "5-3-2" };
   const int FORMATION_COUNT = 5;
   const Slot FORMATIONS[5][7] = {
     { {"CB", .22f, .2f}, {"CB", .20f, .5f}, {"CB", .22f, .8f}, {"CM", .45f, .35f}, {"CM", .45f, .65f}, {"CF", .72f, .33f}, {"CF", .72f, .67f} },
@@ -31,6 +32,14 @@ namespace Career {
     { {"CB", .22f, .32f}, {"CB", .22f, .68f}, {"LM", .46f, .15f}, {"CM", .42f, .5f}, {"RM", .46f, .85f}, {"CF", .72f, .35f}, {"CF", .72f, .65f} },
     { {"CB", .22f, .2f}, {"CB", .20f, .5f}, {"CB", .22f, .8f}, {"DM", .42f, .5f}, {"LM", .68f, .15f}, {"CF", .72f, .5f}, {"RM", .68f, .85f} },
     { {"CB", .22f, .32f}, {"CB", .22f, .68f}, {"LM", .46f, .12f}, {"CM", .42f, .38f}, {"CM", .42f, .62f}, {"RM", .46f, .88f}, {"CF", .74f, .5f} },
+  };
+  // F11 (arquero + 10), en la cancha grande; separadas para que las cartas de la alineación no se pisen
+  const Slot FORMATIONS11[5][10] = {
+    { {"LB", .24f, .12f}, {"CB", .20f, .37f}, {"CB", .20f, .63f}, {"RB", .24f, .88f}, {"LM", .47f, .12f}, {"CM", .44f, .37f}, {"CM", .44f, .63f}, {"RM", .47f, .88f}, {"CF", .73f, .35f}, {"CF", .73f, .65f} },
+    { {"LB", .24f, .12f}, {"CB", .20f, .37f}, {"CB", .20f, .63f}, {"RB", .24f, .88f}, {"CM", .46f, .25f}, {"DM", .40f, .5f}, {"CM", .46f, .75f}, {"LM", .70f, .14f}, {"CF", .75f, .5f}, {"RM", .70f, .86f} },
+    { {"LB", .24f, .12f}, {"CB", .20f, .37f}, {"CB", .20f, .63f}, {"RB", .24f, .88f}, {"DM", .39f, .35f}, {"DM", .39f, .65f}, {"LM", .58f, .14f}, {"AM", .58f, .5f}, {"RM", .58f, .86f}, {"CF", .76f, .5f} },
+    { {"CB", .22f, .2f}, {"CB", .20f, .5f}, {"CB", .22f, .8f}, {"LM", .52f, .08f}, {"CM", .43f, .3f}, {"DM", .37f, .5f}, {"CM", .43f, .7f}, {"RM", .52f, .92f}, {"CF", .73f, .35f}, {"CF", .73f, .65f} },
+    { {"LB", .28f, .08f}, {"CB", .21f, .29f}, {"CB", .20f, .5f}, {"CB", .21f, .71f}, {"RB", .28f, .92f}, {"CM", .46f, .25f}, {"CM", .43f, .5f}, {"CM", .46f, .75f}, {"CF", .73f, .35f}, {"CF", .73f, .65f} },
   };
 
   const char *STYLE_NAMES[] = { "Defensivo", "Equilibrado", "Ofensivo", "Presión alta" };
@@ -45,6 +54,7 @@ namespace Career {
 
 
   bool active = false;
+  bool f11 = false; // modalidad de la carrera abierta (tabla formato; las partidas de antes no la tienen: F8)
   int pendingFixture = -1;
   std::vector<std::pair<int, int>> pendingGoals; // del partido del usuario: (lado, jugador; -1 en contra o sin dato)
   std::string news;
@@ -90,13 +100,34 @@ namespace Career {
   bool SaveExists() { return boost::filesystem::exists(SAVE_FILE); }
   bool IsActive() { return active; }
 
+
+  void CreateSeason(int season, bool first);
+  void SaveNews();
+  int Season();
+
+  // partidas de antes de las dos ligas: la temporada en curso mezclaba los 40 clubes en un solo torneo.
+  // Se vuelve a armar desde cero con cada liga por separado (se pierde lo jugado de esa temporada, no el plantel ni los seguidores)
+  void SplitLeagues() {
+    if (QInt("select count(*) from sqlite_master where name = 'fixtures'") == 0) return; // carrera nueva: todavía no hay tablas
+    int season = Season();
+    std::string s = std::to_string(season);
+    if (QInt("select count(*) from fixtures f join teams h on h.id = f.home join teams a on a.id = f.away where f.season = " + s + " and f.comp in (1, 3) and h.league_id <> a.league_id") == 0) return;
+    Q("begin transaction; delete from goals where season = " + s + "; delete from fixtures where season = " + s + "; delete from schedule where season = " + s + "; delete from titles where season = " + s + "; commit;");
+    CreateSeason(season, true);
+    news = Tr("Nuevo formato: cada liga juega su propio campeonato y los dos campeones se enfrentan en la Final de Campeones. La temporada ", "New format: each league plays its own championship and both champions meet in the Champions Final. Season ") + s + Tr(" vuelve a empezar, con tres amistosos de pretemporada.", " restarts, with three pre-season friendlies.");
+    SaveNews();
+  }
+
   void Open() {
     if (!GetDB()->Load(SAVE_FILE)) Log(e_FatalError, "Career", "Open", "No se pudo abrir la partida");
     news.clear();
     active = true;
     pendingFixture = -1;
     StadiumTable(); // partidas de antes de la cancha: arrancan en el potrero
+    Q("create table if not exists formato (f11 INTEGER);");
+    f11 = QInt("select f11 from formato") == 1;
     FollowersTable(); // y las de antes de los seguidores: se reparten al azar
+    SplitLeagues();   // y las de antes de las dos ligas
   }
 
   void Close() {
@@ -151,11 +182,28 @@ namespace Career {
     return (rows[0][0].empty() ? "" : rows[0][0].substr(0, 1) + ". ") + rows[0][1];
   }
 
-  std::vector<int> TeamIDs() {
+  // ---------- ligas ----------
+
+  // las ligas con clubes para un campeonato (Liga Creadores y los reales)
+  std::vector<int> Leagues() {
     std::vector<int> out;
-    for (auto &row : Q("select id from teams order by id")) out.push_back(atoi(row[0].c_str()));
+    for (auto &row : Q("select league_id from teams group by league_id having count(*) >= 4 order by league_id")) out.push_back(atoi(row[0].c_str()));
     return out;
   }
+
+  int LeagueOf(int team) { return QInt("select league_id from teams where id = " + S(team), 1); }
+  int UserLeague() { return LeagueOf(ClubID()); }
+
+  // fixtures de una liga (el local alcanza: los torneos no mezclan ligas); 0 = todas
+  std::string InLeague(int league) { return league ? " and home in (select id from teams where league_id = " + S(league) + ")" : ""; }
+
+  std::vector<int> TeamIDs(int league) {
+    std::vector<int> out;
+    for (auto &row : Q("select id from teams where league_id = " + S(league) + " order by id")) out.push_back(atoi(row[0].c_str()));
+    return out;
+  }
+
+  std::vector<int> TeamIDs() { return TeamIDs(UserLeague()); } // la liga del usuario
 
   // ---------- nombres ----------
 
@@ -164,10 +212,12 @@ namespace Career {
       case C_Apertura: return Tr("Torneo Apertura", "Apertura");
       case C_Intermedio: return Tr("Torneo Intermedio", "Intermediate Cup");
       case C_Clausura: return Tr("Torneo Clausura", "Clausura");
-      case C_Copa: return Tr("Copa Creadores", "Creadores Cup");
+      case C_Copa: return UserLeague() == 1 ? Tr("Copa Creadores", "Creadores Cup") : Tr("Copa Internacional", "International Cup");
       case C_Supercopa: return Tr("Supercopa", "Super Cup");
-      case C_Definicion: return Tr("Campeonato Creadores", "Creadores Championship");
+      case C_Definicion: return UserLeague() == 1 ? Tr("Campeonato Creadores", "Creadores Championship") : Tr("Campeonato Internacional", "International Championship");
       case C_Anual: return Tr("Tabla Anual", "Annual table");
+      case C_Amistoso: return Tr("Amistoso", "Friendly");
+      case C_Final: return Tr("Final de Campeones", "Champions Final");
     }
     return "?";
   }
@@ -179,14 +229,18 @@ namespace Career {
       case C_Copa: return 5;
       case C_Supercopa: return 1;
       case C_Definicion: return 2;
+      case C_Amistoso: return 3;
+      case C_Final: return 1;
     }
     return 0;
   }
 
-  bool Knockout(int comp, int stage) { return comp == C_Copa || comp == C_Supercopa || comp == C_Definicion || (comp == C_Intermedio && stage == 10); }
+  bool Knockout(int comp, int stage) { return comp == C_Copa || comp == C_Supercopa || comp == C_Definicion || comp == C_Final || (comp == C_Intermedio && stage == 10); }
 
   std::string StageName(int comp, int stage, int group) {
     if (comp == C_Apertura || comp == C_Clausura) return Tr("Fecha ", "Round ") + S(stage) + Tr(" de 19", " of 19");
+    if (comp == C_Amistoso) return Tr("Pretemporada · ", "Pre-season · ") + S(stage) + Tr(" de 3", " of 3");
+    if (comp == C_Final) return Tr("Creadores vs. clubes reales", "Creadores vs. real clubs");
     if (comp == C_Intermedio) {
       if (stage == 10) return Tr("Final", "Final");
       return (group ? Tr("Grupo ", "Group ") + std::string(group == 1 ? "A" : "B") + " · " : "") + Tr("Fecha ", "Round ") + S(stage) + Tr(" de 9", " of 9");
@@ -234,15 +288,16 @@ namespace Career {
     return out;
   }
 
-  std::vector<TableRow> TableFor(int season, int comp, int group) {
-    std::string filter = "season = " + S(season) + " and played = 1 and ";
+  std::vector<TableRow> TableFor(int season, int comp, int group, int league = 0) { // league 0: la del usuario
+    if (!league) league = UserLeague();
+    std::string filter = "season = " + S(season) + " and played = 1" + InLeague(league) + " and ";
     if (comp == C_Anual) filter += "(comp in (" + S(C_Apertura) + "," + S(C_Clausura) + ") or (comp = " + S(C_Intermedio) + " and stage <= 9))";
     else if (comp == C_Intermedio) filter += "comp = " + S(C_Intermedio) + " and stage <= 9 and grp = " + S(group);
     else filter += "comp = " + S(comp);
     std::vector<int> ids;
-    if (comp == C_Intermedio) { std::string w = " from fixtures where season = " + S(season) + " and comp = " + S(comp) + " and grp = " + S(group);
+    if (comp == C_Intermedio) { std::string w = " from fixtures where season = " + S(season) + " and comp = " + S(comp) + " and grp = " + S(group) + InLeague(league);
       for (auto &r : Q("select home" + w + " union select away" + w)) ids.push_back(atoi(r[0].c_str())); }
-    else ids = TeamIDs();
+    else ids = TeamIDs(league);
     std::vector<TableRow> rows;
     for (int id : ids) { TableRow row; row.team = id; row.name = TeamName(id); rows.push_back(row); }
     auto find = [&](int id) -> TableRow * { for (auto &r : rows) if (r.team == id) return &r; return 0; };
@@ -274,19 +329,28 @@ namespace Career {
     return 0;
   }
 
-  std::vector<Fixture> CompFixtures(int comp, int season) { return Fixtures("season = " + S(season ? season : Season()) + " and comp = " + S(comp) + " order by slot, id"); }
+  // los torneos de la liga del usuario (los amistosos y la Final de Campeones no son de una liga)
+  std::vector<Fixture> CompFixtures(int comp, int season) {
+    bool mixed = comp == C_Amistoso || comp == C_Final;
+    return Fixtures("season = " + S(season ? season : Season()) + " and comp = " + S(comp) + (mixed ? "" : InLeague(UserLeague())) + " order by slot, id");
+  }
 
   std::vector<Fixture> LastUserResults(int count) {
     int club = ClubID();
     return Fixtures("played = 1 and (home = " + S(club) + " or away = " + S(club) + ") order by season desc, slot desc limit " + S(count));
   }
 
-  int TitleHolder(int season, int comp) { return QInt("select team_id from titles where season = " + S(season) + " and comp = " + S(comp)); }
+  // el campeón de un torneo en una liga (0: la del usuario); la Final de Campeones es de las dos
+  int TitleHolder(int season, int comp, int league = 0) {
+    std::string sql = "select team_id from titles where season = " + S(season) + " and comp = " + S(comp);
+    if (comp != C_Final) sql += " and team_id in (select id from teams where league_id = " + S(league ? league : UserLeague()) + ")";
+    return QInt(sql);
+  }
 
   // ---------- simulación ----------
 
   float Strength(int teamID) {
-    auto rows = Q("select avg(base_stat) from (select base_stat from players where team_id = " + S(teamID) + " order by formationorder limit 8)");
+    auto rows = Q("select avg(base_stat) from (select base_stat from players where team_id = " + S(teamID) + " order by formationorder limit " + S(Starters()) + ")");
     return rows.empty() ? 0.6f : (float)atof(rows[0][0].c_str());
   }
 
@@ -317,7 +381,7 @@ namespace Career {
       double base = role == "CF" ? 6 : role == "AM" ? 4 : (role == "LM" || role == "RM" || role == "LW" || role == "RW") ? 3.5 : role == "CM" ? 2.5 :
                     role == "DM" ? 1.5 : (role == "LB" || role == "RB") ? 1.2 : role == "CB" ? 0.8 : 0.03;
       double level = atof(r[2].c_str());
-      w.push_back(base * level * level * level * (atoi(r[3].c_str()) < 8 ? 1.0 : 0.25));
+      w.push_back(base * level * level * level * (atoi(r[3].c_str()) < Starters() ? 1.0 : 0.25));
     }
     if (rows.empty()) return -1;
     return atoi(rows[std::discrete_distribution<int>(w.begin(), w.end())(rng)][0].c_str());
@@ -357,6 +421,7 @@ namespace Career {
   void CreateSeason(int season, bool first) {
     // orden de las fechas: la Copa va intercalada entre las de los torneos
     std::vector<std::pair<int, int>> order;
+    for (int f = 1; f <= 3; f++) order.push_back({ C_Amistoso, f }); // pretemporada
     if (!first) order.push_back({ C_Supercopa, 1 });
     for (int a = 1; a <= 19; a++) { order.push_back({ C_Apertura, a }); if (a == 5) order.push_back({ C_Copa, 1 }); if (a == 16) order.push_back({ C_Copa, 2 }); }
     for (int i = 1; i <= 9; i++) { order.push_back({ C_Intermedio, i }); if (i == 4) order.push_back({ C_Copa, 3 }); }
@@ -364,20 +429,28 @@ namespace Career {
     for (int c = 1; c <= 19; c++) { order.push_back({ C_Clausura, c }); if (c == 6) order.push_back({ C_Copa, 4 }); if (c == 14) order.push_back({ C_Copa, 5 }); }
     order.push_back({ C_Definicion, 1 });
     order.push_back({ C_Definicion, 2 });
+    order.push_back({ C_Final, 1 }); // campeón Creadores vs. campeón de los reales
     std::string sql = "begin transaction;";
     for (size_t i = 0; i < order.size(); i++) sql += "insert into schedule (season, slot, comp, stage) values (" + S(season) + "," + S(i + 1) + "," + S(order[i].first) + "," + S(order[i].second) + ");";
     Q(sql + "commit;");
-    // Apertura y Clausura se conocen desde el principio: el Clausura es el Apertura con las localías al revés
-    std::vector<int> teams = TeamIDs();
-    std::shuffle(teams.begin(), teams.end(), rng);
-    auto rounds = RoundRobin(teams);
+    // Apertura y Clausura se conocen desde el principio: el Clausura es el Apertura con las localías al revés. Cada liga el suyo
     sql = "begin transaction;";
-    for (size_t r = 0; r < rounds.size() && r < 19; r++)
-      for (auto &g : rounds[r]) {
-        sql += InsertFixture(season, C_Apertura, r + 1, 0, g.first, g.second);
-        sql += InsertFixture(season, C_Clausura, r + 1, 0, g.second, g.first);
-      }
-    sql += "update schedule set prepared = 1 where season = " + S(season) + " and comp in (" + S(C_Apertura) + "," + S(C_Clausura) + ");";
+    for (int league : Leagues()) {
+      std::vector<int> teams = TeamIDs(league);
+      std::shuffle(teams.begin(), teams.end(), rng);
+      auto rounds = RoundRobin(teams);
+      for (size_t r = 0; r < rounds.size() && r < 19; r++)
+        for (auto &g : rounds[r]) {
+          sql += InsertFixture(season, C_Apertura, r + 1, 0, g.first, g.second);
+          sql += InsertFixture(season, C_Clausura, r + 1, 0, g.second, g.first);
+        }
+    }
+    // amistosos: el club del usuario contra tres al azar de cualquiera de las dos ligas
+    std::vector<int> rivals;
+    for (auto &row : Q("select id from teams where league_id in (select league_id from teams group by league_id having count(*) >= 4) and id <> " + S(ClubID()))) rivals.push_back(atoi(row[0].c_str()));
+    std::shuffle(rivals.begin(), rivals.end(), rng);
+    for (int f = 0; f < 3 && f < (int)rivals.size(); f++) sql += f % 2 ? InsertFixture(season, C_Amistoso, f + 1, 0, rivals[f], ClubID()) : InsertFixture(season, C_Amistoso, f + 1, 0, ClubID(), rivals[f]);
+    sql += "update schedule set prepared = 1 where season = " + S(season) + " and comp in (" + S(C_Apertura) + "," + S(C_Clausura) + "," + S(C_Amistoso) + ");";
     Q(sql + "commit;");
   }
 
@@ -389,16 +462,16 @@ namespace Career {
     return sql;
   }
 
-  std::vector<int> Winners(int season, int comp, int stage) {
+  std::vector<int> Winners(int season, int comp, int stage, int league) {
     std::vector<int> out;
-    for (const Fixture &f : Fixtures("season = " + S(season) + " and comp = " + S(comp) + " and stage = " + S(stage) + " order by id")) out.push_back(f.Winner());
+    for (const Fixture &f : Fixtures("season = " + S(season) + " and comp = " + S(comp) + " and stage = " + S(stage) + InLeague(league) + " order by id")) out.push_back(f.Winner());
     return out;
   }
 
   // el que llega a la final del Campeonato (o es campeón sin jugarla): el ganador de la semifinal, o quien ganó Apertura y Clausura
-  int DefinitionFinalist(int season) {
-    auto semi = Winners(season, C_Definicion, 1);
-    return semi.empty() ? TitleHolder(season, C_Apertura) : semi[0];
+  int DefinitionFinalist(int season, int league) {
+    auto semi = Winners(season, C_Definicion, 1, league);
+    return semi.empty() ? TitleHolder(season, C_Apertura, league) : semi[0];
   }
 
   // arma los partidos de una fecha cuando le llega el turno (dependen de lo que ya se jugó)
@@ -407,13 +480,19 @@ namespace Career {
     if (rows.empty() || atoi(rows[0][2].c_str())) return;
     int comp = atoi(rows[0][0].c_str()), stage = atoi(rows[0][1].c_str());
     std::string sql = "begin transaction;";
+    if (comp == C_Final) {
+      // los campeones de las dos ligas (el de la Liga Creadores de local)
+      std::vector<int> champs;
+      for (int league : Leagues()) { int c = TitleHolder(season, C_Definicion, league); if (c) champs.push_back(c); }
+      if (champs.size() >= 2) sql += InsertFixture(season, comp, 1, 0, champs[0], champs[1]);
+    } else for (int league : Leagues()) { // cada liga sus partidos
     if (comp == C_Supercopa) {
-      int champ = TitleHolder(season - 1, C_Definicion), cup = TitleHolder(season - 1, C_Copa);
-      if (cup == champ) { auto t = TableFor(season - 1, C_Anual, 0); for (auto &r : t) if (r.team != champ) { cup = r.team; break; } }
+      int champ = TitleHolder(season - 1, C_Definicion, league), cup = TitleHolder(season - 1, C_Copa, league);
+      if (cup == champ) { auto t = TableFor(season - 1, C_Anual, 0, league); for (auto &r : t) if (r.team != champ) { cup = r.team; break; } }
       if (champ && cup) sql += InsertFixture(season, comp, 1, 0, champ, cup);
     } else if (comp == C_Intermedio && stage == 1) {
       // grupos según el Apertura: los impares al A, los pares al B
-      auto t = TableFor(season, C_Apertura, 0);
+      auto t = TableFor(season, C_Apertura, 0, league);
       for (int g = 1; g <= 2; g++) {
         std::vector<int> group;
         for (size_t i = g - 1; i < t.size(); i += 2) group.push_back(t[i].team);
@@ -422,33 +501,34 @@ namespace Career {
       }
       sql += "update schedule set prepared = 1 where season = " + S(season) + " and comp = " + S(comp) + " and stage <= 9;";
     } else if (comp == C_Intermedio && stage == 10) {
-      auto a = TableFor(season, C_Intermedio, 1), b = TableFor(season, C_Intermedio, 2);
+      auto a = TableFor(season, C_Intermedio, 1, league), b = TableFor(season, C_Intermedio, 2, league);
       if (!a.empty() && !b.empty()) sql += InsertFixture(season, comp, 10, 0, a[0].team, b[0].team);
     } else if (comp == C_Copa) {
-      std::vector<int> teams = TeamIDs();
+      std::vector<int> teams = TeamIDs(league);
       if (stage == 1) {
         // previa: los 8 últimos de la Anual pasada; en la primera temporada, 8 al azar (el club del usuario no la juega)
         std::vector<int> pool;
-        auto last = TableFor(season - 1, C_Anual, 0);
+        auto last = TableFor(season - 1, C_Anual, 0, league);
         if (QInt("select count(*) from fixtures where season = " + S(season - 1)) > 0) for (size_t i = last.size() >= 8 ? last.size() - 8 : 0; i < last.size(); i++) pool.push_back(last[i].team);
         else { for (int t : teams) if (t != ClubID()) pool.push_back(t); std::shuffle(pool.begin(), pool.end(), rng); pool.resize(std::min<size_t>(8, pool.size())); }
         sql += Ties(season, comp, 1, pool, true);
       } else if (stage == 2) {
-        std::vector<int> in = Winners(season, comp, 1), previa;
-        for (const Fixture &f : Fixtures("season = " + S(season) + " and comp = " + S(comp) + " and stage = 1")) { previa.push_back(f.home); previa.push_back(f.away); }
+        std::vector<int> in = Winners(season, comp, 1, league), previa;
+        for (const Fixture &f : Fixtures("season = " + S(season) + " and comp = " + S(comp) + " and stage = 1" + InLeague(league))) { previa.push_back(f.home); previa.push_back(f.away); }
         for (int t : teams) if (std::find(previa.begin(), previa.end(), t) == previa.end()) in.push_back(t);
         sql += Ties(season, comp, 2, in, true);
-      } else sql += Ties(season, comp, stage, Winners(season, comp, stage - 1), stage < 5);
+      } else sql += Ties(season, comp, stage, Winners(season, comp, stage - 1, league), stage < 5);
     } else if (comp == C_Definicion) {
-      int a = TitleHolder(season, C_Apertura), c = TitleHolder(season, C_Clausura);
-      auto anual = TableFor(season, C_Anual, 0);
+      int a = TitleHolder(season, C_Apertura, league), c = TitleHolder(season, C_Clausura, league);
+      auto anual = TableFor(season, C_Anual, 0, league);
       auto pos = [&](int team) { for (size_t i = 0; i < anual.size(); i++) if (anual[i].team == team) return (int)i; return 99; };
       if (stage == 1 && a && c && a != c) sql += pos(a) <= pos(c) ? InsertFixture(season, comp, 1, 0, a, c) : InsertFixture(season, comp, 1, 0, c, a);
       if (stage == 2) {
-        int finalist = DefinitionFinalist(season), leader = anual.empty() ? 0 : anual[0].team;
+        int finalist = DefinitionFinalist(season, league), leader = anual.empty() ? 0 : anual[0].team;
         if (finalist && leader && finalist != leader) sql += InsertFixture(season, comp, 2, 0, leader, finalist);
       }
     }
+    } // ligas
     sql += "update schedule set prepared = 1 where season = " + S(season) + " and slot = " + S(slot) + ";";
     Q(sql + "commit;");
   }
@@ -458,16 +538,28 @@ namespace Career {
 
   // al terminar la última fecha de un torneo: el campeón a la vitrina
   void AfterStage(int season, int comp, int stage) {
-    if (stage != CompStages(comp)) return;
-    int champ = 0;
-    if (comp == C_Apertura || comp == C_Clausura) { auto t = TableFor(season, comp, 0); champ = t.empty() ? 0 : t[0].team; }
-    else if (comp == C_Definicion) { auto w = Winners(season, comp, 2); champ = w.empty() ? DefinitionFinalist(season) : w[0]; }
-    else { auto w = Winners(season, comp, stage); champ = w.empty() ? 0 : w[0]; }
-    if (!champ) return;
-    Q("insert into titles values (" + S(season) + "," + S(comp) + "," + S(champ) + ");");
-    bool mine = champ == ClubID();
-    AddNews((mine ? Tr("¡SOMOS CAMPEONES! ", "WE ARE CHAMPIONS! ") : "") + TeamName(champ) + Tr(" ganó el ", " won the ") + CompName(comp) + " " + S(season) + ".");
-    if (comp == C_Definicion) GiveAwards(season);
+    if (stage != CompStages(comp) || comp == C_Amistoso) return;
+    if (comp == C_Final) { // la última de la temporada: campeón de campeones y premios
+      auto w = Winners(season, comp, 1, 0);
+      if (!w.empty()) {
+        Q("insert into titles values (" + S(season) + "," + S(comp) + "," + S(w[0]) + ");");
+        AddNews((w[0] == ClubID() ? Tr("¡SOMOS CAMPEONES DE CAMPEONES! ", "CHAMPIONS OF CHAMPIONS! ") : "") + TeamName(w[0]) + Tr(" ganó la ", " won the ") + CompName(comp) + " " + S(season) + ".");
+      }
+      GiveAwards(season);
+      return;
+    }
+    for (int league : Leagues()) {
+      int champ = 0;
+      if (comp == C_Apertura || comp == C_Clausura) { auto t = TableFor(season, comp, 0, league); champ = t.empty() ? 0 : t[0].team; }
+      else if (comp == C_Definicion) { auto w = Winners(season, comp, 2, league); champ = w.empty() ? DefinitionFinalist(season, league) : w[0]; }
+      else { auto w = Winners(season, comp, stage, league); champ = w.empty() ? 0 : w[0]; }
+      if (!champ) continue;
+      Q("insert into titles values (" + S(season) + "," + S(comp) + "," + S(champ) + ");");
+      bool mine = champ == ClubID();
+      // de la otra liga sólo el campeón (el rival de la Final de Campeones)
+      if (league == UserLeague()) AddNews((mine ? Tr("¡SOMOS CAMPEONES! ", "WE ARE CHAMPIONS! ") : "") + TeamName(champ) + Tr(" ganó el ", " won the ") + CompName(comp) + " " + S(season) + ".");
+      else if (comp == C_Definicion) AddNews(TeamName(champ) + Tr(" es el campeón de la otra liga: el rival de la Final de Campeones.", " is the other league's champion: the Champions Final opponent."));
+    }
   }
 
   void PlaySlot(int slot, bool withUser, int userHomeGoals, int userAwayGoals) {
@@ -487,19 +579,20 @@ namespace Career {
       // goleadores: los del partido del usuario si se vieron; el resto, al azar según el puesto
       int need[2] = { hg, ag };
       std::map<int, int> scorers; // para la nota del partido
+      bool friendly = comp == C_Amistoso; // amistoso: no va a los goleadores ni a las estadísticas
       if (user && withUser)
         for (auto &g : pendingGoals) {
           int side = g.first;
           if (side < 0 || side > 1 || need[side] <= 0) continue;
           need[side]--;
           scorers[g.second]++;
-          sql += "insert into goals values (" + S(season) + "," + S(f.id) + "," + S(side ? f.away : f.home) + "," + S(g.second) + ");";
+          if (!friendly) sql += "insert into goals values (" + S(season) + "," + S(f.id) + "," + S(side ? f.away : f.home) + "," + S(g.second) + ");";
         }
       for (int side = 0; side < 2; side++)
         for (int k = 0; k < need[side]; k++) {
           int scorer = RandomScorer(side ? f.away : f.home);
           scorers[scorer]++;
-          sql += "insert into goals values (" + S(season) + "," + S(f.id) + "," + S(side ? f.away : f.home) + "," + S(scorer) + ");";
+          if (!friendly) sql += "insert into goals values (" + S(season) + "," + S(f.id) + "," + S(side ? f.away : f.home) + "," + S(scorer) + ");";
         }
       FollowersAfterMatch(sql, f, hg, ag, scorers, user);
       if (user) {
@@ -596,7 +689,7 @@ namespace Career {
       "create table drills (round INTEGER PRIMARY KEY, kind INTEGER, score INTEGER);");
   }
 
-  void New(int clubID) {
+  void New(bool asF11, int clubID) {
     Close();
     boost::filesystem::create_directories("saves");
     boost::filesystem::copy_file(BASE_FILE, SAVE_FILE, boost::filesystem::copy_options::overwrite_existing);
@@ -604,25 +697,28 @@ namespace Career {
     CreateTables();
     StadiumTable();   // CreateTables borra estas dos y la Supercopa simulada ya usa los seguidores
     FollowersTable();
-    Q("insert into career values (" + S(clubID) + ", " + S(FIRST_SEASON) + ", 0, 1, 0, '');");
+    Q("insert into career values (" + S(clubID) + ", " + S(FIRST_SEASON) + ", 0, 1, 0, '');"
+      "drop table if exists formato; create table formato (f11 INTEGER); insert into formato values (" + S(asF11 ? 1 : 0) + ");");
+    f11 = asF11;
     CreateSeason(FIRST_SEASON, true);
     // la Supercopa 2027 ya se jugó: los dos más fuertes, sin el club del usuario
-    std::vector<int> teams = TeamIDs();
-    teams.erase(std::remove(teams.begin(), teams.end(), clubID), teams.end());
-    std::stable_sort(teams.begin(), teams.end(), [](int a, int b) { return Strength(a) > Strength(b); });
-    if (teams.size() >= 2) {
-      Q("insert into schedule (season, slot, comp, stage, prepared, done) values (" + S(FIRST_SEASON) + ", 0, " + S(C_Supercopa) + ", 1, 1, 0);"
-        "insert into fixtures (season, slot, comp, stage, home, away) values (" + S(FIRST_SEASON) + ", 0, " + S(C_Supercopa) + ", 1, " + S(teams[0]) + ", " + S(teams[1]) + ");");
+    Q("insert into schedule (season, slot, comp, stage, prepared, done) values (" + S(FIRST_SEASON) + ", 0, " + S(C_Supercopa) + ", 1, 1, 0);");
+    for (int league : Leagues()) { // una Supercopa por liga
+      std::vector<int> teams = TeamIDs(league);
+      teams.erase(std::remove(teams.begin(), teams.end(), clubID), teams.end());
+      std::stable_sort(teams.begin(), teams.end(), [](int a, int b) { return Strength(a) > Strength(b); });
+      if (teams.size() >= 2)
+        Q("insert into fixtures (season, slot, comp, stage, home, away) values (" + S(FIRST_SEASON) + ", 0, " + S(C_Supercopa) + ", 1, " + S(teams[0]) + ", " + S(teams[1]) + ");");
     }
     // la Supercopa (sin el club del usuario) se juega simulada; se arranca en la primera fecha del Apertura
     for (int guard = 0; guard < 40; guard++) {
       Matchday m = Current();
-      if (m.seasonOver || (m.comp == C_Apertura && m.stage >= START_STAGE)) break;
+      if (m.seasonOver || m.comp == C_Amistoso || (m.comp == C_Apertura && m.stage >= START_STAGE)) break; // se arranca en la pretemporada
       PlaySlot(m.slot, false, 0, 0);
     }
     SetFormation(0);
     SetStyle(1);
-    news = Tr("¡Bienvenido! Eres el nuevo técnico de ", "Welcome! You are the new manager of ") + TeamName(clubID) + Tr(". Arranca la temporada 2027: primera fecha del Apertura, todos en cero.", ". The 2027 season starts: Apertura round one, everyone on zero points.");
+    news = Tr("¡Bienvenido! Eres el nuevo técnico de ", "Welcome! You are the new manager of ") + TeamName(clubID) + Tr(". Primero, tres amistosos de pretemporada; después, el Apertura de tu liga.", ". First, three pre-season friendlies; then your league's Apertura.");
     SaveNews();
   }
 
@@ -754,7 +850,7 @@ namespace Career {
     Q("update seguidores_estado set periodo = -1;");
   }
 
-  // nota de los 8 titulares de cada equipo (6 de base, goles, resultado, vallas y algo de azar) y sus seguidores
+  // nota de los titulares de cada equipo (6 de base, goles, resultado, vallas y algo de azar) y sus seguidores
   void FollowersAfterMatch(std::string &sql, const Fixture &f, int hg, int ag, const std::map<int, int> &scorers, bool userFixture) {
     std::normal_distribution<float> noise(0.0f, 0.9f);
     std::uniform_int_distribution<int> extra(20, 120);
@@ -762,7 +858,7 @@ namespace Career {
     std::vector<Change> mine;
     for (int side = 0; side < 2; side++) {
       int team = side ? f.away : f.home, gf = side ? ag : hg, ga = side ? hg : ag;
-      for (auto &r : Q("select p.id, p.role, s.total from players p join seguidores s on s.player_id = p.id where p.team_id = " + S(team) + " order by p.formationorder limit 8")) {
+      for (auto &r : Q("select p.id, p.role, s.total from players p join seguidores s on s.player_id = p.id where p.team_id = " + S(team) + " order by p.formationorder limit " + S(Starters()))) {
         int player = atoi(r[0].c_str()), total = atoi(r[2].c_str());
         std::string role = r[1].substr(0, r[1].find(','));
         auto sc = scorers.find(player);
@@ -807,7 +903,9 @@ namespace Career {
 
   std::vector<Title> Titles(int team) {
     std::vector<Title> out;
-    for (auto &r : Q("select season, comp, team_id from titles " + (team ? "where team_id = " + S(team) + " " : std::string()) + "order by season desc, comp"))
+    // sin club: los títulos de la liga del usuario y la Final de Campeones (los de la otra liga no van a la vitrina)
+    std::string where = team ? "where team_id = " + S(team) + " " : "where comp = " + S(C_Final) + " or team_id in (select id from teams where league_id = " + S(UserLeague()) + ") ";
+    for (auto &r : Q("select season, comp, team_id from titles " + where + "order by season desc, comp"))
       out.push_back({ atoi(r[0].c_str()), atoi(r[1].c_str()), atoi(r[2].c_str()) });
     return out;
   }
@@ -834,7 +932,7 @@ namespace Career {
 
   Record ClubRecord(int team, int comp, int venue) {
     std::string where = "played = 1 and " + std::string(venue == 1 ? "home = " + S(team) : venue == 2 ? "away = " + S(team) : "(home = " + S(team) + " or away = " + S(team) + ")");
-    if (comp) where += " and comp = " + S(comp);
+    where += comp ? " and comp = " + S(comp) : " and comp <> " + S(C_Amistoso);
     Record rec;
     for (const Fixture &f : Fixtures(where)) {
       int mine = f.home == team ? f.homeGoals : f.awayGoals, theirs = f.home == team ? f.awayGoals : f.homeGoals;
@@ -847,7 +945,7 @@ namespace Career {
   Fixture BiggestWin(int team, bool win) {
     Fixture best;
     int bestDiff = 0;
-    for (const Fixture &f : Fixtures("played = 1 and (home = " + S(team) + " or away = " + S(team) + ")")) {
+    for (const Fixture &f : Fixtures("played = 1 and comp <> " + S(C_Amistoso) + " and (home = " + S(team) + " or away = " + S(team) + ")")) {
       int diff = (f.home == team ? 1 : -1) * (f.homeGoals - f.awayGoals) * (win ? 1 : -1);
       if (diff > bestDiff) { bestDiff = diff; best = f; }
     }
@@ -895,15 +993,21 @@ namespace Career {
 
   int Formation() { return QInt("select formation from career"); }
 
-  void FormationSlot(int formation, int slot, float &x, float &y) { x = FORMATIONS[formation][slot].x; y = FORMATIONS[formation][slot].y; }
+  bool IsF11() { return f11; }
+  int Outfield(bool asF11) { return asF11 ? 10 : 7; }
+  int Starters() { return Outfield(f11) + 1; }
+  const char *FormationName(int index, bool asF11) { return asF11 ? FORMATION_NAMES11[index] : FORMATION_NAMES[index]; }
+  static const Slot &FormationAt(int formation, int slot, bool asF11) { return asF11 ? FORMATIONS11[formation][slot] : FORMATIONS[formation][slot]; }
 
-  const char *FormationRole(int formation, int slot) { return FORMATIONS[formation][slot].role; }
+  void FormationSlot(int formation, int slot, float &x, float &y, bool asF11) { x = FormationAt(formation, slot, asF11).x; y = FormationAt(formation, slot, asF11).y; }
+
+  const char *FormationRole(int formation, int slot, bool asF11) { return FormationAt(formation, slot, asF11).role; }
 
   void SetFormation(int index) {
     // GF: x -1 (arco propio) .. 1 (arco rival); y +1 = izquierda
     std::string xml = "<p1><position>-1.00, 0.00</position><role>GK</role></p1>";
-    for (int i = 0; i < 7; i++) {
-      const Slot &s = FORMATIONS[index][i];
+    for (int i = 0; i < Outfield(f11); i++) {
+      const Slot &s = FormationAt(index, i, f11);
       char buf[160];
       snprintf(buf, sizeof(buf), "<p%d><position>%.2f, %.2f</position><role>%s</role></p%d>", i + 2, (s.x - 0.2f) / 0.55f * 2.0f - 1.0f, (0.5f - s.y) * 2.0f, s.role, i + 2);
       xml += buf;

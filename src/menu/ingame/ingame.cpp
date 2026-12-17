@@ -33,7 +33,9 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   windowManager->GetCoordinates(0, 0, 100, 100, px, py, pw, ph);
   float side = px * 100.0f / std::max(pw, 1);
   UiStyle::Image(windowManager, this, "ingame_dim", -side, 0, 100 + side * 2, 100, "media/menu/ui/dim.png");
-  UiStyle::Panel(windowManager, this, "ingame_panel", 31, 10, 38, 80);
+  const bool m = UiStyle::MOBILE; // celular: botones grandes en dos columnas
+  const float bw = m ? 26 : 32, bh = m ? 10 : 4.2f;
+  UiStyle::Panel(windowManager, this, "ingame_panel", m ? 22 : 31, 10, m ? 56 : 38, 80);
   // con dos jugadores, de quién es la pausa: los cambios y las tácticas son de ese equipo
   bool twoPlayers = false;
   for (const SideSelection &s : GetMenuTask()->GetControllerSetup()) twoPlayers |= s.side != 0 && (s.side > 0 ? 1 : 0) != teamID;
@@ -54,15 +56,15 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
     statsLine->SetPosition(50 - statsLine->GetTextWidthPercent() * 0.5f, 23.6);
   }
 
-  Gui2Button *buttonResume = new Gui2Button(windowManager, "button_resume", 0, 0, 32, 4.2, Tr("Reanudar partido", "Resume match"));
+  Gui2Button *buttonResume = new Gui2Button(windowManager, "button_resume", 0, 0, bw, bh, Tr("Reanudar partido", "Resume match"));
   buttonResume->sig_OnClick.connect(boost::bind(&IngamePage::Resume, this));
-  Gui2Button *buttonGamePlan = new Gui2Button(windowManager, "button_gameplan", 0, 0, 32, 4.2, Tr("Formación y tácticas", "Formation and tactics"));
-  Gui2Button *buttonSubs = new Gui2Button(windowManager, "button_subs", 0, 0, 32, 4.2, Tr("Cambios", "Substitutions"));
+  Gui2Button *buttonGamePlan = new Gui2Button(windowManager, "button_gameplan", 0, 0, bw, bh, Tr("Formación y tácticas", "Formation and tactics"));
+  Gui2Button *buttonSubs = new Gui2Button(windowManager, "button_subs", 0, 0, bw, bh, Tr("Cambios", "Substitutions"));
   buttonSubs->sig_OnClick.connect(boost::bind(&IngamePage::GoSubstitutions, this));
-  Gui2Button *buttonCameraSettings = new Gui2Button(windowManager, "button_camerasettings", 0, 0, 32, 4.2, Tr("Cámara", "Camera settings"));
-  Gui2Button *buttonSystemSettings = new Gui2Button(windowManager, "button_systemsettings", 0, 0, 32, 4.2, Tr("Ajustes", "Settings"));
-  Gui2Button *buttonReplay = new Gui2Button(windowManager, "button_replay", 0, 0, 32, 4.2, Tr("Repetición", "Replay"));
-  Gui2Button *buttonPreQuit = new Gui2Button(windowManager, "button_quit", 0, 0, 32, 4.2, Tr("Abandonar partido", "Forfeit match"));
+  Gui2Button *buttonCameraSettings = new Gui2Button(windowManager, "button_camerasettings", 0, 0, bw, bh, Tr("Cámara", "Camera settings"));
+  Gui2Button *buttonSystemSettings = new Gui2Button(windowManager, "button_systemsettings", 0, 0, bw, bh, Tr("Ajustes", "Settings"));
+  Gui2Button *buttonReplay = new Gui2Button(windowManager, "button_replay", 0, 0, bw, bh, Tr("Repetición", "Replay"));
+  Gui2Button *buttonPreQuit = new Gui2Button(windowManager, "button_quit", 0, 0, bw, bh, Tr("Abandonar partido", "Forfeit match"));
 
   buttonGamePlan->sig_OnClick.connect(boost::bind(&IngamePage::GoGamePlan, this));
   buttonCameraSettings->sig_OnClick.connect(boost::bind(&IngamePage::GoCameraSettings, this));
@@ -71,7 +73,7 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   buttonPreQuit->sig_OnClick.connect(boost::bind(&IngamePage::GoPreQuit, this));
 
 
-  Gui2Grid *grid = new Gui2Grid(windowManager, "grid", 34, 28, 32, 60);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "grid", m ? 23 : 34, 28, m ? 54 : 32, 60);
 
   // sin "Opciones visuales" (cambiar la camiseta en pleno partido): la equipación se elige antes, en Opciones del partido
   // Ser Leyenda: sos un jugador, no el DT (sin cambios ni tácticas) y el control no pasa a otro lado ni a la CPU
@@ -82,18 +84,19 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
   order.push_back(buttonReplay);
   order.push_back(buttonCameraSettings);
   if (!legend) {
-    Gui2Button *buttonControllerSelect = new Gui2Button(windowManager, "button_controllerselect", 0, 0, 32, 4.2, Tr("Elegir controles", "Controller select"));
+    Gui2Button *buttonControllerSelect = new Gui2Button(windowManager, "button_controllerselect", 0, 0, bw, bh, Tr("Elegir controles", "Controller select"));
     buttonControllerSelect->sig_OnClick.connect(boost::bind(&IngamePage::GoControllerSelect, this));
     order.push_back(buttonControllerSelect);
   }
   order.push_back(buttonSystemSettings);
   order.push_back(buttonPreQuit);
-  for (size_t i = 0; i < order.size(); i++) grid->AddView(order[i], i, 0);
+  for (size_t i = 0; i < order.size(); i++) grid->AddView(order[i], m ? i / 2 : i, m ? i % 2 : 0);
 
   grid->UpdateLayout(0.5);
 
   this->AddView(grid);
   grid->Show();
+  if (m) for (Gui2Button *b : order) b->SetTextSize(4.4f);
 
   buttonResume->SetFocus();
 

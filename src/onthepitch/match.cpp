@@ -203,9 +203,9 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
   // las opciones del partido; si falta, la Bombonera, y si tampoco está, el viejo
   std::string stadium = GetConfiguration()->Get("match_stadium", "bombonera");
   if (!Career::MatchStadium().empty()) stadium = Career::MatchStadium(); // carrera: la cancha del club de local, la del rival de visitante
-  if (!std::ifstream("media/objects/stadiums/" + stadium + "/" + stadium + ".ase").good()) stadium = "bombonera";
+  if (!asset_exists("media/objects/stadiums/" + stadium + "/" + stadium + ".ase")) stadium = "bombonera";
   // "test" es el estadio original del juego (110 x 72 m): en F8 se achica entero, en F11 va tal cual
-  const bool custom = stadium != "test" && std::ifstream("media/objects/stadiums/" + stadium + "/" + stadium + ".ase").good();
+  const bool custom = stadium != "test" && asset_exists("media/objects/stadiums/" + stadium + "/" + stadium + ".ase");
   stadiumDir = custom && !matchF11 ? "media/objects/stadiums/" + stadium : ""; // F11: el túnel y los hinchas del intro quedan fuera de lugar
   if (!SuperDebug()) {
     tmpStadiumNode = loader.LoadObject(GetScene3D(), custom ? "media/objects/stadiums/" + stadium + "/" + stadium + ".object" : "media/objects/stadiums/test/test.object");
@@ -358,7 +358,9 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
 
   Gui2Root *root = menuTask->GetWindowManager()->GetRoot();
 
-  radar = new Gui2Radar(menuTask->GetWindowManager(), "game_radar", 38, 78, 24, 18, this, matchData->GetTeamData(0)->GetColor1(), matchData->GetTeamData(0)->GetColor2(), matchData->GetTeamData(1)->GetColor1(), matchData->GetTeamData(1)->GetColor2());
+  // con la proporción de radar.png (550 x 360) en cualquier pantalla: en el celular (más ancha que 5:4) se veía estirado
+  float radarW = 18.0f * 550.0f / 360.0f / menuTask->GetWindowManager()->GetAspectRatio();
+  radar = new Gui2Radar(menuTask->GetWindowManager(), "game_radar", 50.0f - radarW * 0.5f, 78, radarW, 18, this, matchData->GetTeamData(0)->GetColor1(), matchData->GetTeamData(0)->GetColor2(), matchData->GetTeamData(1)->GetColor1(), matchData->GetTeamData(1)->GetColor2());
   root->AddView(radar);
   radar->Show();
 
@@ -821,15 +823,17 @@ void Match::SetCameraParams(float zoom, float height, float fov, float angleFact
 // shortcut: estado de cámara global al archivo (hay un solo partido a la vez); pasarlo a Match si algún día hay dos
 namespace {
   enum { e_Cam_FcTele, e_Cam_FcCoop, e_Cam_FcDynamic, e_Cam_FcEnd, e_Cam_FcPro,
-         e_Cam_PesWide, e_Cam_PesLong, e_Cam_PesDynWide, e_Cam_PesFan, e_Cam_PesLive, e_Cam_Count };
+         e_Cam_PesWide, e_Cam_PesLong, e_Cam_PesDynWide, e_Cam_PesFan, e_Cam_PesLive, e_Cam_Custom, e_Cam_Count };
   const char *camNames[e_Cam_Count][2] = { { "FC Tele retransmisión", "FC Tele Broadcast" }, { "FC Cooperativa", "FC Co-op" }, { "FC Dinámica", "FC Dynamic" },
                                            { "FC De fondo a fondo", "FC End to End" }, { "FC Pro (jugador)", "FC Pro" },
                                            { "PES Ancha", "PES Wide" }, { "PES Larga", "PES Long" }, { "PES Dinámica ancha", "PES Dynamic Wide" },
-                                           { "PES Vista de aficionado", "PES Fan View" }, { "PES TV en directo", "PES Live Broadcast" } };
+                                           { "PES Vista de aficionado", "PES Fan View" }, { "PES TV en directo", "PES Live Broadcast" },
+                                           { "Personalizada", "Custom" } };
   int camMode = e_Cam_FcTele;
   Match *camMatch = 0;     // Ser Leyenda: la cámara pasa a detrás de tu jugador cuando el control queda fijo en él
   bool camLegend = false;  // la puso Ser Leyenda: en el próximo partido normal vuelve la de siempre
   float camZoom = 1.0f; // como zoom_factor de Final: < 1 más cerca
+  float camHeight = 20.0f; // la cámara personalizada: altura en metros (la elige el menú Cámara)
   bool camCut = true;   // el próximo fotograma salta sin transición
   Vector3 camEye, camLook;
   float camFov = 40.0f;
@@ -856,6 +860,12 @@ namespace { Vector3 scriptEye, scriptLook; float scriptFov = 0; }
 bool BenchPanelShows2D(); // menu/gameplan.cpp
 
 void SetScriptCamera(const Vector3 &eye, const Vector3 &look, float fov) { scriptEye = eye; scriptLook = look; scriptFov = fov; }
+
+// menú Cámara (menu/cameramenu.cpp): zoom de todas las cámaras (1 = 100 %, 0,2 = 500 %) y altura de la personalizada
+float CameraZoom() { return camZoom; }
+void SetCameraZoom(float zoom) { camZoom = clamp(zoom, 0.2f, 1.8f); }
+float CameraCustomHeight() { return camHeight; }
+void SetCameraCustomHeight(float meters) { camHeight = clamp(meters, 3.0f, 80.0f); }
 
 void Match::UpdateIngameCamera() {
   // camera
@@ -1032,6 +1042,11 @@ void Match::UpdateIngameCamera() {
         eye = Vector3(0, -pitchHalfH - 48.0f, 40.0f);
         look = Vector3(average.coords[0] * 0.95f, average.coords[1] * 0.4f, 0.0f);
         fovDeg = 30.0f;
+      } else if (shot == e_Cam_Custom) {
+        // Personalizada: de costado como la Tele retransmisión; más alta, más atrás (así el ángulo no se vuelve vertical)
+        eye = Vector3(clamp(average.coords[0] * 0.7f, -30.0f, 30.0f), -pitchHalfH - (10.0f + camHeight * 0.8f), camHeight);
+        look = Vector3(average.coords[0] * 0.95f, average.coords[1] * 0.5f, 0.0f);
+        fovDeg = 36.0f;
       } else { // e_Cam_PesLive
         // PES Retransmisión en directo: cámara de TV fija en la mitad de la cancha que gira y hace zoom para mantener el encuadre
         eye = Vector3(0, -pitchHalfH - 18.0f, 14.0f);

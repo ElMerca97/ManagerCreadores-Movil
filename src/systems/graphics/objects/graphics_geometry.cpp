@@ -401,7 +401,9 @@ namespace blunted {
     caller->SetRotation(rotation);
   }
 
-  void GraphicsGeometry_GeometryInterpreter::GetVertexBufferQueue(std::deque<VertexBufferQueueEntry> &queue) {
+  bool GraphicsGeometry_GeometryInterpreter::GetVertexBufferQueue(std::deque<VertexBufferQueueEntry> &queue) {
+    // OnUnload (otro hilo) deja caller en 0 mientras la cámara todavía lo tiene en la lista: el juego se cerraba en el celular
+    if (!caller) return false;
     //printf("size: %i\n", size);
     VertexBufferQueueEntry queueEntry;
 
@@ -411,6 +413,7 @@ namespace blunted {
     queueEntry.position = caller->GetPosition();
     queueEntry.rotation = caller->GetRotation();
     queue.push_back(queueEntry);
+    return true;
   }
 
   void GraphicsGeometry_GeometryInterpreter::OnSynchronize() {

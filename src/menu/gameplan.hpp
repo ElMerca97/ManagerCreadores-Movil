@@ -124,6 +124,8 @@ class BenchPanel : public Gui2View {
     virtual void ProcessWindowingEvent(WindowingEvent *event);
 
     void Toggle2D();
+    void ToggleMenu(); // celular: el botón de arriba a la izquierda (Acciones) despliega pausa, vista y pestañas
+    void Pause();
     void OpenTab(int tab);
     void PickTactic(int row, int option);
     void PickFormation(int index);
@@ -146,7 +148,9 @@ class BenchPanel : public Gui2View {
     std::vector<Gui2Image*> dots[2];
     std::vector<Gui2Caption*> numbers[2];
     std::vector<Player*> dotPlayers[2]; // de quién es el dorsal que muestra cada punto
-    Gui2Button *viewButton, *tabButtons[3];
+    Gui2Button *viewButton, *tabButtons[3], *menuButton, *pauseButton;
+    bool menuOpen;
+    int buttonsShown; // qué se ve ahora (para no rehacerlo en cada cuadro): -1 recalcular
     std::vector<Gui2View*> content;    // lo de la pestaña abierta: se borra y se rehace
     std::vector<Gui2Button*> navigable; // todo lo que se puede elegir con flechas / stick
     std::vector< std::vector<Gui2Button*> > tacticButtons;

@@ -6,6 +6,9 @@
 
 #include "log.hpp"
 
+#include <SDL2/SDL.h>
+#include <sstream>
+
 #include "math/vector3.hpp"
 #include "math/quaternion.hpp"
 
@@ -22,20 +25,33 @@ namespace blunted {
   // ----- load .ase file into a tree
 
   s_tree *tree_load(const std::string asefile) {
-    std::ifstream datafile(asefile.c_str(), std::ios::in);
-    if (datafile.fail()) {
+    std::string data;
+    if (!asset_read(asefile, data)) {
       Log(e_FatalError, "tree_load", "", "could not open " + asefile);
       return NULL;
     }
 
-    s_tree *tree = tree_readblock(datafile);
-
-    datafile.close();
-
-    return tree;
+    std::istringstream datafile(data);
+    return tree_readblock(datafile);
   }
 
-  s_tree *tree_readblock(std::ifstream &datafile) {
+  bool asset_read(const std::string &filename, std::string &data) {
+    SDL_RWops *rw = SDL_RWFromFile(filename.c_str(), "rb");
+    if (!rw) return false;
+    Sint64 size = SDL_RWsize(rw);
+    data.resize(size > 0 ? (size_t)size : 0);
+    data.resize(size > 0 ? SDL_RWread(rw, &data[0], 1, data.size()) : 0);
+    SDL_RWclose(rw);
+    return true;
+  }
+
+  bool asset_exists(const std::string &filename) {
+    SDL_RWops *rw = SDL_RWFromFile(filename.c_str(), "rb");
+    if (rw) SDL_RWclose(rw);
+    return rw != 0;
+  }
+
+  s_tree *tree_readblock(std::istream &datafile) {
     s_tree *content = new s_tree();
 
     bool quit = false;

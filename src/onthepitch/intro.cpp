@@ -228,7 +228,7 @@ namespace Intro {
 
     void CreateManga() {
       const std::string MANGA = match->stadiumDir + "/manga.ase"; // cada estadio nuevo trae la suya, en el mismo lugar
-      if (match->stadiumDir.empty() || !std::ifstream(MANGA).good()) return; // estadio viejo: no tiene túnel
+      if (match->stadiumDir.empty() || !asset_exists(MANGA)) return; // estadio viejo: no tiene túnel
       manga = static_pointer_cast<Geometry>(ObjectFactory::GetInstance().CreateObject("manga", e_ObjectType_Geometry));
       GetScene3D()->CreateSystemObjects(manga);
       manga->SetGeometryData(ResourceManagerPool::GetInstance().GetManager<GeometryData>(e_ResourceType_GeometryData)->Fetch(MANGA, true));

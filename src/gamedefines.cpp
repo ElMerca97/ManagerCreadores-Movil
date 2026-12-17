@@ -7,6 +7,8 @@
 #include "base/log.hpp"
 #include "base/utils.hpp"
 
+#include <sstream>
+
 #include "main.hpp"
 
 int playerNum = 8;
@@ -39,14 +41,11 @@ void GetVertexColors(std::map<Vector3, Vector3> &colorCoords) {
   std::vector<index3> colorFaces;
 
   char line[32767];
-  std::ifstream file;
-
   std::string filename = "media/objects/players/models/fullbody.ase";
+  std::string data;
+  if (!asset_read(filename, data)) Log(e_FatalError, "", "GetVertexColors", "file not found or empty: " + filename);
 
-  file.open(filename.c_str(), std::ios::in);
-
-  if (file.fail()) Log(e_FatalError, "", "GetVertexColors", "file not found or empty: " + filename);
-
+  std::istringstream file(data);
   while (file.getline(line, 32767)) {
     std::string line_str;
     line_str.assign(line);
@@ -122,7 +121,6 @@ void GetVertexColors(std::map<Vector3, Vector3> &colorCoords) {
     }
   }
 
-  file.close();
 
   if (Verbose()) printf("1\n");
 }

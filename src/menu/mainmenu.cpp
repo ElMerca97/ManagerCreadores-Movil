@@ -3,6 +3,8 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "mainmenu.hpp"
+
+#include <algorithm>
 #include "managers/environmentmanager.hpp"
 #include "../lang.hpp"
 
@@ -146,7 +148,8 @@ void OutroPage::ProcessKeyboardEvent(KeyboardEvent *event) {
 namespace {
 
   // inicio a lo FC: abajo una barra con todas las opciones; sobre la elegida sube su tarjeta con lo característico
-  const float CARD_W = 36, CARD_H = 56, CARD_Y = 18.5f, TAB_Y = 77, TAB_H = 5.5f, TAB_GAP = 0.8f, RISE = 5, RISE_MS = 180;
+  // en el celular, pestañas grandes para tocar (y la tarjeta más baja para dejarles lugar)
+  const float CARD_W = UiStyle::MOBILE ? 30 : 36, CARD_H = UiStyle::MOBILE ? 50 : 56, CARD_Y = 18.5f, TAB_Y = UiStyle::MOBILE ? 72.5f : 77, TAB_H = UiStyle::MOBILE ? 12 : 5.5f, TAB_TEXT = UiStyle::MOBILE ? 5 : 2.4f, TAB_GAP = 0.8f, RISE = 5, RISE_MS = 180;
 
   Gui2Caption *Fit(Gui2Caption *c, float maxW) { // texto largo: la letra encoge hasta caber
     float tw = c->GetTextWidthPercent(), w, h;
@@ -176,7 +179,7 @@ namespace {
         on.push_back(UiStyle::Image(wm, this, name + "_fb", 0, h - by, w, by, "media/menu/ui/gold.png"));
         on.push_back(UiStyle::Image(wm, this, name + "_fl", 0, 0, bx, h, "media/menu/ui/gold.png"));
         on.push_back(UiStyle::Image(wm, this, name + "_fr", w - bx, 0, bx, h, "media/menu/ui/gold.png"));
-        text = Centered(wm, this, name + "_t", w * 0.5f, (h - 2.4f) * 0.5f, 2.4f, label, w - 1.6f);
+        text = Centered(wm, this, name + "_t", w * 0.5f, (h - TAB_TEXT) * 0.5f, TAB_TEXT, label, w - 1.6f);
         Redraw();
         SetLit(false);
       }
@@ -364,28 +367,35 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
   UiStyle::Image(windowManager, this, "main_shade_top", screenX, 0, screenW, 26, "media/menu/ui/shade_top.png");
   UiStyle::Image(windowManager, this, "main_shade_bottom", screenX, 56, screenW, 44, "media/menu/ui/shade_bottom.png");
 
-  float titleW = 24, titleH = titleW * windowManager->GetAspectRatio() * 220.0f / 900.0f;
+  float titleW = UiStyle::MOBILE ? 15 : 24, titleH = titleW * windowManager->GetAspectRatio() * 220.0f / 900.0f;
   UiStyle::Image(windowManager, this, "image_main_title", 3, 3.5f, titleW, titleH, "media/menu/main/title02.png");
   UiStyle::Text(windowManager, this, "main_section", 4, 11.8f, 2.6f, Tr("INICIO", "HOME"));
   UiStyle::Image(windowManager, this, "main_section_bar", 4.1f, 15.2f, 5, 0.5f, "media/menu/ui/gold.png");
 
-  struct Def { const char *tagEs, *tagEn, *titleEs, *titleEn, *subEs, *subEn, *descEs, *descEn; void (*build)(Gui2WindowManager*, Gui2View*, float, float); };
+  struct Def { const char *tagEs, *tagEn, *titleEs, *titleEn, *subEs, *subEn, *descEs, *descEn; void (*build)(Gui2WindowManager*, Gui2View*, float, float); void (MainMenuPage::*go)(); bool mobile; };
   const Def defs[] = {
-    { "JUGAR", "PLAY", "Partido amistoso", "Friendly match", "Saque inicial", "Kick off", "Elegí dos equipos, el estadio y jugá un partido.", "Pick two teams and a stadium and play a match.", BuildFriendly },
-    { "CARRERA", "CAREER", "Modo carrera", "Career mode", Career::SaveExists() ? "Continuar" : "Nueva carrera", Career::SaveExists() ? "Continue" : "New career", "Dirigí un club de la Liga Creadores: torneos, plantel, tácticas y entrenamiento.", "Manage a Liga Creadores club: tournaments, squad, tactics and training.", BuildCareer },
-    { "LEYENDA", "LEGEND", "Ser Leyenda", "Become a Legend", "Tu carrera como jugador", "Your career as a player", "Creá tu propio jugador y hacé tu carrera.", "Create your own player and build his career.", BuildLegend },
-    { "EQUIPOS", "TEAMS", "Editar equipos", "Edit teams", "Plantillas y jugadores", "Squads and players", "Cambiá jugadores, escudos, camisetas y formaciones.", "Change players, crests, kits and formations.", BuildEditor },
-    { "AJUSTES", "SETTINGS", "Opciones", "Settings", "Juego, video y música", "Game, video and music", "Controles, gráficos, sonido y música del menú y del partido, idioma.", "Controls, graphics, sound and music for menus and matches, language.", BuildSettings },
-    { "EXTRAS", "EXTRAS", "Créditos", "Credits", "El equipo", "The team", "Quiénes hicieron el juego.", "Who made the game.", BuildCredits },
-    { "", "", "Salir", "Quit", "Cerrar", "Close", "Cerrar el juego.", "Close the game.", BuildQuit },
+    { "JUGAR", "PLAY", "Partido amistoso", "Friendly match", "Saque inicial", "Kick off", "Elegí dos equipos, el estadio y jugá un partido.", "Pick two teams and a stadium and play a match.", BuildFriendly, &MainMenuPage::GoControllerSelect, false },
+    { "CARRERA", "CAREER", "Modo carrera", "Career mode", Career::SaveExists() ? "Continuar" : "Nueva carrera", Career::SaveExists() ? "Continue" : "New career", "Dirigí un club de la Liga Creadores: torneos, plantel, tácticas y entrenamiento.", "Manage a Liga Creadores club: tournaments, squad, tactics and training.", BuildCareer, &MainMenuPage::GoLeague, true },
+    { "LEYENDA", "LEGEND", "Ser Leyenda", "Become a Legend", "Tu carrera como jugador", "Your career as a player", "Creá tu propio jugador y hacé tu carrera.", "Create your own player and build his career.", BuildLegend, &MainMenuPage::GoLegend, false },
+    { "EQUIPOS", "TEAMS", "Editar equipos", "Edit teams", "Plantillas y jugadores", "Squads and players", "Cambiá jugadores, escudos, camisetas y formaciones.", "Change players, crests, kits and formations.", BuildEditor, &MainMenuPage::GoEditor, false },
+    { "AJUSTES", "SETTINGS", "Opciones", "Settings", "Juego, video y música", "Game, video and music", "Controles, gráficos, sonido y música del menú y del partido, idioma.", "Controls, graphics, sound and music for menus and matches, language.", BuildSettings, &MainMenuPage::GoSettings, true },
+    { "EXTRAS", "EXTRAS", "Créditos", "Credits", "El equipo", "The team", "Quiénes hicieron el juego.", "Who made the game.", BuildCredits, &MainMenuPage::GoCredits, false },
+    { "", "", "Salir", "Quit", "Cerrar", "Close", "Cerrar el juego.", "Close the game.", BuildQuit, 0, true },
   };
-  const int count = sizeof(defs) / sizeof(defs[0]);
+  // en el celular (versión lite) solo la parte de manager: carrera, ajustes y salir
+  for (int i = 0; i < (int)(sizeof(defs) / sizeof(defs[0])); i++) {
+#ifdef __ANDROID__
+    if (!defs[i].mobile) continue;
+#endif
+    shown.push_back(i);
+  }
+  const int count = shown.size();
   const float tabW = (92 - count * TAB_GAP) / count;
   Gui2Grid *row = new Gui2Grid(windowManager, "grid_main", 4 - TAB_GAP * 0.5f, TAB_Y - 1, 94, TAB_H + 2);
   for (int i = 0; i < count; i++) {
-    const Def &d = defs[i];
+    const Def &d = defs[shown[i]];
     std::string tag = Tr(d.tagEs, d.tagEn);
-    MainTab *tab = new MainTab(windowManager, "button_main" + int_to_str(i), tabW, TAB_H, tag.empty() ? Tr("SALIR", "QUIT") : tag);
+    MainTab *tab = new MainTab(windowManager, "button_main" + int_to_str(shown[i]), tabW, TAB_H, tag.empty() ? Tr("SALIR", "QUIT") : tag);
     tabs.push_back(tab);
     descriptions.push_back(Tr(d.descEs, d.descEn));
     tab->sig_OnGainFocus.connect(boost::bind(&MainMenuPage::OnTileFocus, this, i));
@@ -409,6 +419,9 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
     Fit(UiStyle::Text(windowManager, card, n + "_sub", 1.3f, CARD_H - 4.4f, 2.1f, Tr(d.subEs, d.subEn), UiStyle::MUTED), CARD_W - 2.6f);
     card->Hide();
     cards.push_back(card);
+    if (d.go) tab->sig_OnClick.connect(boost::bind(d.go, this));
+    else if (!IsReleaseVersion()) tab->sig_OnClick.connect(boost::bind(&MenuTask::QuitGame, GetMenuTask()));
+    else tab->sig_OnClick.connect(boost::bind(&MainMenuPage::GoOutro, this));
   }
   if (!IsReleaseVersion()) {
     Gui2Button *import = new Gui2Button(windowManager, "button_main_import", 0, 0, 10, 3, "Import FM");
@@ -418,14 +431,6 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
     descriptions.push_back("");
   }
 
-  buttons.at(0)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoControllerSelect, this));
-  buttons.at(1)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLeague, this));
-  buttons.at(2)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoLegend, this));
-  buttons.at(3)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoEditor, this));
-  buttons.at(4)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoSettings, this));
-  buttons.at(5)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoCredits, this));
-  if (!IsReleaseVersion()) buttons.at(6)->sig_OnClick.connect(boost::bind(&MenuTask::QuitGame, GetMenuTask()));
-  else buttons.at(6)->sig_OnClick.connect(boost::bind(&MainMenuPage::GoOutro, this));
 
   // aviso de Ser Leyenda: al elegirla aparece "Próximamente" en el centro unos segundos
 
@@ -435,11 +440,13 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData 
   row->Show();
 
   // abajo: qué hace la opción elegida, los controles y el tema que suena
-  description = UiStyle::Text(windowManager, this, "main_description", 4, 86.5f, 2.4f, "", UiStyle::WHITE);
-  UiStyle::Text(windowManager, this, "main_help", 4, 93.0f, 2.0f, Tr("Izquierda / derecha: elegir    Enter: entrar", "Left / right: choose    Enter: select"), UiStyle::MUTED);
+  description = UiStyle::Text(windowManager, this, "main_description", 4, UiStyle::MOBILE ? 87.5f : 86.5f, UiStyle::MOBILE ? 3.6f : 2.4f, "", UiStyle::WHITE);
+  if (!UiStyle::MOBILE) UiStyle::Text(windowManager, this, "main_help", 4, 93.0f, 2.0f, Tr("Izquierda / derecha: elegir    Enter: entrar", "Left / right: choose    Enter: select"), UiStyle::MUTED);
   nowPlaying = UiStyle::Text(windowManager, this, "main_nowplaying", 60, 93.0f, 2.0f, "", UiStyle::GOLD);
 
-  buttons.at(std::min((int)buttons.size() - 1, std::max(0, pageData.properties->GetInt("selectedButtonID")))) ->SetFocus();
+  // selectedButtonID es el número de opción (0 jugar, 1 carrera...): se busca en qué pestaña quedó
+  int selected = std::find(shown.begin(), shown.end(), pageData.properties->GetInt("selectedButtonID")) - shown.begin();
+  buttons.at(selected < (int)shown.size() ? selected : 0)->SetFocus();
 
   this->Show();
 }
@@ -461,7 +468,8 @@ void MainMenuPage::OnTileFocus(int index) {
     shownCard = index;
     riseStart = EnvironmentManager::GetInstance().GetTime_ms();
   }
-  for (unsigned int i = 0; i < backgrounds.size(); i++) if ((int)i == index) backgrounds[i]->Show(); else backgrounds[i]->Hide();
+  int option = index < (int)shown.size() ? shown[index] : -1;
+  for (unsigned int i = 0; i < backgrounds.size(); i++) if ((int)i == option) backgrounds[i]->Show(); else backgrounds[i]->Hide();
   description->SetCaption(descriptions.at(index));
 }
 

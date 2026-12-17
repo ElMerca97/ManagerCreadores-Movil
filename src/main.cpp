@@ -64,6 +64,9 @@ static void ExtractAssets() {
   std::ifstream("assets_version") >> have;
   if (!version.empty() && have == version) return;
   SDL_Log("Copiando datos del juego (%s)...", version.c_str());
+  // versión nueva: media/ se copia de cero (los modelos .ase ya no se copian, se leen del APK; borra los de antes)
+  boost::system::error_code ec;
+  boost::filesystem::remove_all("media", ec);
   std::vector<char> buf(1 << 20);
   while (std::getline(lines, path)) {
     if (!path.empty() && path.back() == '\r') path.pop_back();
@@ -408,6 +411,18 @@ int main(int argc, char** argv) {
 #endif
 #ifdef __ANDROID__
   config->SetBool("context_fullscreen", true);
+  // versión lite: gráficos de celular la primera vez (después se cambian en Ajustes). 3D al 75% de la pantalla, sombras
+  // chicas y sin oclusión ambiental: rinde más y calienta menos el teléfono
+  if (!config->Exists("movil_lite")) {
+    config->SetBool("movil_lite", true);
+    config->SetInt("graphics_quality", 5); // 5 = personalizada (claves gfx_*)
+    config->Set("gfx_render_scale", (real)0.75f);
+    config->SetInt("gfx_shadow_size", 1024);
+    config->SetInt("gfx_shadow_samples", 1);
+    config->SetBool("gfx_ssao", false);
+    config->SetInt("gfx_pitch_size", 2048);
+    config->Set("gfx_anisotropy", (real)4.0f);
+  }
 #endif
   // la resolución del monitor la primera vez (recién instalado) y, en pantalla completa, nunca menos que la del monitor:
   // con la de la laptop guardada y jugando en un monitor más grande, la imagen se estiraba y se veía pixelada
@@ -559,6 +574,11 @@ int main(int argc, char** argv) {
   SDL_DisplayMode uiMode;
   if (SDL_GetDesktopDisplayMode(0, &uiMode) == 0) uiH = std::max(uiH, uiMode.h);
   int fontPx = std::min(std::max(uiH * 32 / 1080, 32), 80);
+  float uiAspect = 5.0f / 4.0f;
+#ifdef __ANDROID__
+  fontPx = 56; // en el celular los textos van más grandes: con 32 px se veían borrosos
+  { int cw, ch, bpp; GetScene2D()->GetContextSize(cw, ch, bpp); if (ch > 0 && cw > ch) uiAspect = (float)cw / ch; } // el menú usa todo el ancho de la pantalla
+#endif
   std::string fontfilename = config->Get("ui_font_filename", "C:/Windows/Fonts/bahnschrift.ttf");
   TTF_Font *defaultFont = TTF_OpenFont(fontfilename.c_str(), fontPx);
   if (!defaultFont) defaultFont = TTF_OpenFont((fontfilename = "C:/Windows/Fonts/segoeuib.ttf").c_str(), fontPx);
@@ -566,7 +586,7 @@ int main(int argc, char** argv) {
   if (!defaultFont) Log(e_FatalError, "football", "main", "Could not load font " + fontfilename);
   TTF_Font *defaultOutlineFont = TTF_OpenFont(fontfilename.c_str(), fontPx);
   TTF_SetFontOutline(defaultOutlineFont, std::max(2, fontPx / 16));
-  menuTask = boost::shared_ptr<MenuTask>(new MenuTask(5.0f / 4.0f, 0, defaultFont, defaultOutlineFont));
+  menuTask = boost::shared_ptr<MenuTask>(new MenuTask(uiAspect, 0, defaultFont, defaultOutlineFont));
   if (controllers.size() > 1) menuTask->SetEventJoyButtons(static_cast<HIDGamepad*>(controllers.at(1))->GetControllerMapping(e_ControllerButton_A), static_cast<HIDGamepad*>(controllers.at(1))->GetControllerMapping(e_ControllerButton_B));
 
 

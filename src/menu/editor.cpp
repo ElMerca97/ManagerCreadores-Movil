@@ -10,6 +10,7 @@
 #include "../lang.hpp"
 #include "utils/gui2/widgets/image.hpp"
 #include "utils/gui2/widgets/grid.hpp"
+#include "uistyle.hpp"
 #include "utils/database.hpp"
 #include "../data/playerdata.hpp"
 #include "../onthepitch/player/humanoid/cara.hpp"
@@ -497,30 +498,33 @@ ManagerPage::ManagerPage(Gui2WindowManager *windowManager, const Gui2PageData &p
   windowManager->GetCoordinates(3, 10, previewX1 - 3, 83, previewRect[0], previewRect[1], pw, ph);
   previewRect[2] = previewRect[0] + pw;
   previewRect[3] = previewRect[1] + ph;
-  Text(windowManager, this, "mgr_title", 48.5, 6, 47, 3.6, Tr("Mi manager", "My manager"), GOLD);
-  Text(windowManager, this, "mgr_help", 48.5, 10.2, 47, 2.4, first ? Tr("Así vas a salir del túnel con tu equipo  ·  Esc o Listo para empezar", "This is how you walk out with your team  ·  Esc or Done to start")
+  // celular: filas más altas y letra grande para tocar (entran justo las 13 filas)
+  const bool m = UiStyle::MOBILE;
+  const float lw = m ? 14 : 13, th = m ? 4.0f : 2.7f, bh = m ? 5.0f : 2.9f, aw = m ? 8 : 7, vw = m ? 12 : 7;
+  Text(windowManager, this, "mgr_title", 48.5, m ? 5 : 6, 47, m ? 4.5f : 3.6f, Tr("Mi manager", "My manager"), GOLD);
+  Text(windowManager, this, "mgr_help", 48.5, m ? 10 : 10.2f, 47, m ? 3.0f : 2.4f, first ? Tr("Así vas a salir del túnel con tu equipo  ·  Esc o Listo para empezar", "This is how you walk out with your team  ·  Esc or Done to start")
                                                               : Tr("Sale en el túnel y en el banco  ·  Esc o Listo para volver", "Shown in the tunnel and on the bench  ·  Esc or Done to go back"), MUTED);
 
-  Gui2Grid *names = new Gui2Grid(windowManager, "mgr_names", 48.5, 14, 48, 8);
+  Gui2Grid *names = new Gui2Grid(windowManager, "mgr_names", 48.5, 14, 48, m ? 11.5f : 8);
   names->SetWrapping(false, false);
-  names->AddView(new Gui2Caption(windowManager, "mgr_first_l", 0, 0, 13, 2.7, Tr("Nombre", "First name")), 0, 0);
-  firstLine = new Gui2EditLine(windowManager, "mgr_first", 0, 0, 22, 2.9, look.firstName);
+  names->AddView(new Gui2Caption(windowManager, "mgr_first_l", 0, 0, lw, th, Tr("Nombre", "First name")), 0, 0);
+  firstLine = new Gui2EditLine(windowManager, "mgr_first", 0, 0, m ? 32 : 22, bh, look.firstName);
   firstLine->sig_OnEnter.connect(boost::bind(&ManagerPage::SaveNames, this));
   names->AddView(firstLine, 0, 1);
-  names->AddView(new Gui2Caption(windowManager, "mgr_last_l", 0, 0, 13, 2.7, Tr("Apellido", "Last name")), 1, 0);
-  lastLine = new Gui2EditLine(windowManager, "mgr_last", 0, 0, 22, 2.9, look.lastName);
+  names->AddView(new Gui2Caption(windowManager, "mgr_last_l", 0, 0, lw, th, Tr("Apellido", "Last name")), 1, 0);
+  lastLine = new Gui2EditLine(windowManager, "mgr_last", 0, 0, m ? 32 : 22, bh, look.lastName);
   lastLine->sig_OnEnter.connect(boost::bind(&ManagerPage::SaveNames, this));
   names->AddView(lastLine, 1, 1);
   names->UpdateLayout(0.5, 0.5, 0.3, 0.3);
   this->AddView(names);
   names->Show();
 
-  Gui2Grid *grid = new Gui2Grid(windowManager, "mgr_grid", 48.5, 23, 48, 72);
+  Gui2Grid *grid = new Gui2Grid(windowManager, "mgr_grid", 48.5, m ? 25.5f : 23, 48, 72);
   grid->SetWrapping(false, false);
-  grid->AddView(new Gui2Caption(windowManager, "mgr_view_l", 0, 0, 13, 2.7, Tr("Ver", "View")), 0, 0);
+  grid->AddView(new Gui2Caption(windowManager, "mgr_view_l", 0, 0, lw, th, Tr("Ver", "View")), 0, 0);
   const std::string views[2] = { Tr("Cara", "Face"), Tr("Cuerpo", "Body") };
   for (int v = 0; v < 2; v++) {
-    Gui2Button *b = new Gui2Button(windowManager, "mgr_view" + int_to_str(v), 0, 0, 7, 2.9, views[v]);
+    Gui2Button *b = new Gui2Button(windowManager, "mgr_view" + int_to_str(v), 0, 0, m ? vw : 7, bh, views[v]);
     b->SetToggleable(true);
     b->sig_OnClick.connect(boost::bind(&ManagerPage::SetView, this, v == 0));
     grid->AddView(b, 0, v + 1);
@@ -529,19 +533,19 @@ ManagerPage::ManagerPage(Gui2WindowManager *windowManager, const Gui2PageData &p
   const std::string labels[10] = { Tr("Ropa", "Outfit"), Tr("Piel", "Skin"), Tr("Peinado", "Hairstyle"), Tr("Color de pelo", "Hair color"), Tr("Vello facial", "Facial hair"),
                                    Tr("Altura", "Height"), Tr("Ojos", "Eyes"), Tr("Color de ojos", "Eye color"), Tr("Nariz", "Nose"), Tr("Boca", "Mouth") };
   for (int i = 0; i < 10; i++) {
-    grid->AddView(new Gui2Caption(windowManager, "mgr_ll" + int_to_str(i), 0, 0, 13, 2.7, labels[i]), i + 1, 0);
-    Gui2Button *minus = new Gui2Button(windowManager, "mgr_lm" + int_to_str(i), 0, 0, 7, 2.9, "  <");
+    grid->AddView(new Gui2Caption(windowManager, "mgr_ll" + int_to_str(i), 0, 0, lw, th, labels[i]), i + 1, 0);
+    Gui2Button *minus = new Gui2Button(windowManager, "mgr_lm" + int_to_str(i), 0, 0, aw, bh, "  <");
     minus->sig_OnClick.connect(boost::bind(&ManagerPage::Look, this, i, -1));
     grid->AddView(minus, i + 1, 1);
     if (i == 0) firstLook = minus;
-    values[i] = new Gui2Caption(windowManager, "mgr_lv" + int_to_str(i), 0, 0, 7, 2.7, "");
+    values[i] = new Gui2Caption(windowManager, "mgr_lv" + int_to_str(i), 0, 0, vw, th, "");
     values[i]->SetColor(GOLD);
     grid->AddView(values[i], i + 1, 2);
-    Gui2Button *plus = new Gui2Button(windowManager, "mgr_lp" + int_to_str(i), 0, 0, 7, 2.9, "  >");
+    Gui2Button *plus = new Gui2Button(windowManager, "mgr_lp" + int_to_str(i), 0, 0, aw, bh, "  >");
     plus->sig_OnClick.connect(boost::bind(&ManagerPage::Look, this, i, 1));
     grid->AddView(plus, i + 1, 3);
   }
-  Gui2Button *done = new Gui2Button(windowManager, "mgr_done", 0, 0, 13, 3.2, Tr("Listo", "Done"));
+  Gui2Button *done = new Gui2Button(windowManager, "mgr_done", 0, 0, lw, m ? 5.4f : 3.2f, Tr("Listo", "Done"));
   done->sig_OnClick.connect(boost::bind(&ManagerPage::Done, this));
   grid->AddView(done, 11, 0);
   grid->UpdateLayout(0.5, 0.5, 0.3, 0.3);
