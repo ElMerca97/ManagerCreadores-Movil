@@ -28,6 +28,7 @@ namespace blunted {
     quantizedValue = value;
 
     titleCaption = new Gui2Caption(windowManager, name + "caption", 1.0, 0.2, width_percent, 2.4, caption);
+    titleCaption->SetMaxWidth(width_percent - 2.0f);
     this->AddView(titleCaption);
     titleCaption->Show();
 

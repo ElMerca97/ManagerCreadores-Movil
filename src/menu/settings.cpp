@@ -83,38 +83,38 @@ GameplayPage::GameplayPage(Gui2WindowManager *windowManager, const Gui2PageData 
 
   Gui2Frame *frame = new Gui2Frame(windowManager, "frame_settings_gameplay", 20, 10, 60, 80);
 
-  slider_ShortPass_AutoDirection = new Gui2Slider(windowManager, "slider_shortpass_autodirection", 0, 0, 30, 6, Tr("pase corto - ayuda de dirección", "short pass - direction assist"));
+  slider_ShortPass_AutoDirection = new Gui2Slider(windowManager, "slider_shortpass_autodirection", 0, 0, 34, 5.5f, Tr("pase corto - ayuda de dirección", "short pass - direction assist"));
   slider_ShortPass_AutoDirection->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_ShortPass_AutoDirection);
   slider_ShortPass_AutoDirection->SetValue(GetConfiguration()->GetReal("gameplay_shortpass_autodirection", _default_ShortPass_AutoDirection));
-  slider_ShortPass_AutoPower = new Gui2Slider(windowManager, "slider_shortpass_autopower", 0, 0, 30, 6, Tr("pase corto - ayuda de potencia", "short pass - power assist"));
+  slider_ShortPass_AutoPower = new Gui2Slider(windowManager, "slider_shortpass_autopower", 0, 0, 34, 5.5f, Tr("pase corto - ayuda de potencia", "short pass - power assist"));
   slider_ShortPass_AutoPower->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_ShortPass_AutoPower);
   slider_ShortPass_AutoPower->SetValue(GetConfiguration()->GetReal("gameplay_shortpass_autopower", _default_ShortPass_AutoPower));
 
-  slider_ThroughPass_AutoDirection = new Gui2Slider(windowManager, "slider_throughpass_autodirection", 0, 0, 30, 6, Tr("pase al hueco - ayuda de dirección", "through pass - direction assist"));
+  slider_ThroughPass_AutoDirection = new Gui2Slider(windowManager, "slider_throughpass_autodirection", 0, 0, 34, 5.5f, Tr("pase al hueco - ayuda de dirección", "through pass - direction assist"));
   slider_ThroughPass_AutoDirection->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_ThroughPass_AutoDirection);
   slider_ThroughPass_AutoDirection->SetValue(GetConfiguration()->GetReal("gameplay_throughpass_autodirection", _default_ThroughPass_AutoDirection));
-  slider_ThroughPass_AutoPower = new Gui2Slider(windowManager, "slider_throughpass_autopower", 0, 0, 30, 6, Tr("pase al hueco - ayuda de potencia", "through pass - power assist"));
+  slider_ThroughPass_AutoPower = new Gui2Slider(windowManager, "slider_throughpass_autopower", 0, 0, 34, 5.5f, Tr("pase al hueco - ayuda de potencia", "through pass - power assist"));
   slider_ThroughPass_AutoPower->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_ThroughPass_AutoPower);
   slider_ThroughPass_AutoPower->SetValue(GetConfiguration()->GetReal("gameplay_throughpass_autopower", _default_ThroughPass_AutoPower));
 
-  slider_HighPass_AutoDirection = new Gui2Slider(windowManager, "slider_highpass_autodirection", 0, 0, 30, 6, Tr("pase alto - ayuda de dirección", "high pass - direction assist"));
+  slider_HighPass_AutoDirection = new Gui2Slider(windowManager, "slider_highpass_autodirection", 0, 0, 34, 5.5f, Tr("pase alto - ayuda de dirección", "high pass - direction assist"));
   slider_HighPass_AutoDirection->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_HighPass_AutoDirection);
   slider_HighPass_AutoDirection->SetValue(GetConfiguration()->GetReal("gameplay_highpass_autodirection", _default_HighPass_AutoDirection));
-  slider_HighPass_AutoPower = new Gui2Slider(windowManager, "slider_highpass_autopower", 0, 0, 30, 6, Tr("pase alto - ayuda de potencia", "high pass - power assist"));
+  slider_HighPass_AutoPower = new Gui2Slider(windowManager, "slider_highpass_autopower", 0, 0, 34, 5.5f, Tr("pase alto - ayuda de potencia", "high pass - power assist"));
   slider_HighPass_AutoPower->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_HighPass_AutoPower);
   slider_HighPass_AutoPower->SetValue(GetConfiguration()->GetReal("gameplay_highpass_autopower", _default_HighPass_AutoPower));
 
-  slider_Shot_AutoDirection = new Gui2Slider(windowManager, "slider_shot_autodirection", 0, 0, 30, 6, Tr("tiro - ayuda de dirección", "shot - direction assist"));
+  slider_Shot_AutoDirection = new Gui2Slider(windowManager, "slider_shot_autodirection", 0, 0, 34, 5.5f, Tr("tiro - ayuda de dirección", "shot - direction assist"));
   slider_Shot_AutoDirection->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_Shot_AutoDirection);
   slider_Shot_AutoDirection->SetValue(GetConfiguration()->GetReal("gameplay_shot_autodirection", _default_Shot_AutoDirection));
 
-  slider_Agility = new Gui2Slider(windowManager, "slider_agility", 0, 0, 30, 6, Tr("agilidad del jugador humano", "human agility factor"));
+  slider_Agility = new Gui2Slider(windowManager, "slider_agility", 0, 0, 34, 5.5f, Tr("agilidad del jugador humano", "human agility factor"));
   slider_Agility->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_AgilityFactor);
   slider_Agility->SetValue(GetConfiguration()->GetReal("gameplay_agilityfactor", _default_AgilityFactor));
-  slider_Acceleration = new Gui2Slider(windowManager, "slider_acceleration", 0, 0, 30, 6, Tr("aceleración del jugador humano", "human acceleration factor"));
+  slider_Acceleration = new Gui2Slider(windowManager, "slider_acceleration", 0, 0, 34, 5.5f, Tr("aceleración del jugador humano", "human acceleration factor"));
   slider_Acceleration->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_AccelerationFactor);
   slider_Acceleration->SetValue(GetConfiguration()->GetReal("gameplay_accelerationfactor", _default_AccelerationFactor));
-  slider_Quantization = new Gui2Slider(windowManager, "slider_quantization", 0, 0, 30, 6, Tr("dirección en 8 ejes (estilo cruceta)", "8-way-quantization (more D-pad'y)"));
+  slider_Quantization = new Gui2Slider(windowManager, "slider_quantization", 0, 0, 34, 5.5f, Tr("dirección en 8 ejes (estilo cruceta)", "8-way-quantization (more D-pad'y)"));
   slider_Quantization->AddHelperValue(Vector3(80, 80, 250), "factory setting", _default_QuantizedDirectionBias);
   slider_Quantization->SetValue(GetConfiguration()->GetReal("gameplay_quantizeddirectionbias", _default_QuantizedDirectionBias));
 
@@ -238,70 +238,89 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
   const std::string sprint = key(e_ButtonFunction_Sprint), dribble = key(e_ButtonFunction_Dribble), skill = key(e_ButtonFunction_Special), sw = key(e_ButtonFunction_Switch);
   const std::string shortPass = key(e_ButtonFunction_ShortPass), longPass = key(e_ButtonFunction_LongPass), highPass = key(e_ButtonFunction_HighPass), shot = key(e_ButtonFunction_Shot);
 
+  // dos columnas; cada fila tiene su tecla y su botón del mando (las mismas acciones en los dos)
   struct Row { std::string action, keyboard, gamepad; bool header; };
-  std::vector<Row> rows = {
+  const std::string padMove = Tr("stick izq.", "left stick");
+  std::vector<Row> cols[2] = { {
     { Tr("CON LA PELOTA", "ON THE BALL"), Tr("TECLADO", "KEYBOARD"), Tr("MANDO", "GAMEPAD"), true },
-    { Tr("Moverse", "Move"), move, Tr("stick izquierdo", "left stick"), false },
+    { Tr("Moverse", "Move"), move, Tr("stick / cruz", "stick / D-pad"), false },
     { Tr("Correr", "Sprint"), sprint, "RB", false },
     { Tr("Regate lento / encarar", "Slow dribble / face goal"), dribble, "RT", false },
     { Tr("Pase corto", "Short pass"), shortPass, "A", false },
     { Tr("Pase al hueco", "Through pass"), longPass, "Y", false },
     { Tr("Pase alto / centro", "High pass / cross"), highPass, "B", false },
-    { Tr("Tiro (más carga: más fuerte y más alto)", "Shot (more charge: harder and higher)"), shot, "X", false },
-    { Tr("Pedir desmarque a un compañero", "Call a teammate's run"), sw, "LB", false },
-    { Tr("HABILIDADES (conduciendo sin correr; salen hacia el lado de las flechas)", "SKILLS (dribbling, not sprinting; exit towards the arrows)"), "", "", true },
+    { Tr("Tiro (carga = fuerza)", "Shot (charge = power)"), shot, "X", false },
+    { Tr("Pedir desmarque", "Call a run"), sw, "LB", false },
+    { Tr("HABILIDADES (sin correr)", "SKILLS (not sprinting)"), "", "", true },
     { Tr("Bicicleta", "Step-over"), skill + " + " + dribble, "LT + RT", false },
     { Tr("Elástica", "Elastico"), skill + " + " + shortPass, "LT + A", false },
     { Tr("Croqueta", "La croqueta"), skill + " + " + highPass, "LT + B", false },
-    { Tr("Ruleta (girar: abajo, derecha, arriba, izquierda)", "Roulette (rotate: down, right, up, left)"), skill + Tr(" + girar las flechas", " + rotate arrows"), Tr("LT + girar el stick", "LT + rotate stick"), false },
-    { Tr("Pase picado (por arriba, al espacio)", "Lobbed through pass"), skill + " + " + longPass, "LT + Y", false },
-    { Tr("TIROS ESPECIALES", "SPECIAL SHOTS"), "", "", true },
-    { Tr("Picada / vaselina", "Chip shot"), skill + " + " + shot, "LT + X", false },
-    { Tr("Rabona", "Rabona"), skill + " + " + sprint + " + " + shot, "LT + RB + X", false },
-    { Tr("Tiro potente (" + sw + " y " + sprint + " juntas, media carga o más)", "Power shot (" + sw + " and " + sprint + " together, half charge or more)"), sw + " + " + sprint + " + " + shot, "LB + RB + X", false },
-    { Tr("Tiro colocado: rosca, sale por afuera del palo y se cierra (también en tiros libres)", "Finesse shot: curls in from outside the post (free kicks too)"), dribble + " + " + shot, "RT + X", false },
-    { Tr("Amague de tiro (mientras carga el tiro)", "Fake shot (while charging)"), shot + Tr(" y después ", " then ") + shortPass, Tr("X y después A", "X then A"), false },
-    { Tr("Arrancar con pelota larga", "Knock-on sprint"), dribble + " + " + sprint, "RT + RB", false },
-    { Tr("Chilena (quieto y de espaldas al arco, con el centro en el aire)", "Bicycle kick (standing, back to goal, ball in the air)"), shot, "X", false },
-    { Tr("Cabezazo (pelota a la altura de la cabeza)", "Header (ball at head height)"), shot + " / " + shortPass, "X / A", false },
-    { Tr("Palomita (corriendo hacia un centro a media altura)", "Diving header (sprinting onto a mid-height cross)"), sprint + " + " + shot, "RB + X", false },
+    { Tr("Ruleta", "Roulette"), skill + Tr(" + girar", " + rotate"), Tr("LT + girar", "LT + rotate"), false },
+    { Tr("Pase picado", "Lobbed through pass"), skill + " + " + longPass, "LT + Y", false },
+    { Tr("Pelota larga y arrancar", "Knock-on sprint"), dribble + " + " + sprint, "RT + RB", false },
     { Tr("SIN LA PELOTA", "OFF THE BALL"), "", "", true },
     { Tr("Presionar al rival", "Pressure"), key(e_ButtonFunction_Pressure), "A", false },
     { Tr("Presión de todo el equipo", "Team pressure"), key(e_ButtonFunction_TeamPressure), "X", false },
     { Tr("Barrida", "Sliding tackle"), key(e_ButtonFunction_Sliding), "B", false },
     { Tr("Salida del arquero", "Keeper rush"), key(e_ButtonFunction_KeeperRush), "Y", false },
     { Tr("Cambiar de jugador", "Switch player"), sw, "LB", false },
+  }, {
+    { Tr("TIROS ESPECIALES", "SPECIAL SHOTS"), Tr("TECLADO", "KEYBOARD"), Tr("MANDO", "GAMEPAD"), true },
+    { Tr("Picada / vaselina", "Chip shot"), skill + " + " + shot, "LT + X", false },
+    { Tr("Rabona", "Rabona"), skill + " + " + sprint + " + " + shot, "LT + RB + X", false },
+    { Tr("Tiro potente (media carga)", "Power shot (half charge)"), sw + " + " + sprint + " + " + shot, "LB + RB + X", false },
+    { Tr("Tiro colocado con rosca", "Finesse shot (curl)"), dribble + " + " + shot, "RT + X", false },
+    { Tr("Amague de tiro", "Fake shot"), shot + Tr(", luego ", ", then ") + shortPass, Tr("X, luego A", "X, then A"), false },
+    { Tr("Chilena (de espaldas)", "Bicycle kick (back to goal)"), shot, "X", false },
+    { Tr("Cabezazo", "Header"), shot + " / " + shortPass, "X / A", false },
+    { Tr("Palomita (corriendo)", "Diving header (sprinting)"), sprint + " + " + shot, "RB + X", false },
+    { Tr("TIROS LIBRES Y PENALES", "FREE KICKS AND PENALTIES"), "", "", true },
+    { Tr("Apuntar el aro", "Aim the ring"), move, padMove, false },
+    { Tr("Potencia (mantener)", "Power (hold)"), shot, "X", false },
+    { Tr("Efecto (al cargar)", "Curve (while charging)"), move, padMove, false },
+    { Tr("Modo efecto", "Spin mode"), "R", "BACK", false },
+    { Tr("PARTIDO", "MATCH"), "", "", true },
     { Tr("Pausa", "Pause"), key(e_ButtonFunction_Start), "START", false },
-  };
+    { Tr("Cambiar cámara", "Change camera"), "F1 - F10", "R3", false },
+    { Tr("Zoom (stick arriba/abajo)", "Zoom (stick up/down)"), "+ / -", Tr("stick der.", "right stick"), false },
+    { Tr("Restablecer cámara", "Reset camera"), Tr("RETROCESO", "BACKSPACE"), "L3", false },
+    { Tr("Velocidad (stick costados)", "Speed (stick left/right)"), "1 - 5", Tr("stick der.", "right stick"), false },
+  } };
 
   UiStyle::Panel(windowManager, this, "controlslist_panel", 4, 4, 92, 92);
   UiStyle::Title(windowManager, this, "controlslist_title", 6, 5.5f, Tr("Controles y comandos   (Esc para volver)", "Controls and moves   (Esc to go back)"));
 
-  // filas más juntas si no entran: de 14 a 82 (abajo van las ayudas)
-  int headers = 0;
-  for (const Row &r : rows) headers += r.header ? 1 : 0;
-  const float step = std::min(2.65f, (82.0f - 14.0f - headers * 0.6f) / rows.size());
-  float y = 14.0f, h = step * 0.87f;
-  for (size_t i = 0; i < rows.size(); i++) {
-    const Row &r = rows[i];
-    Vector3 color = r.header ? UiStyle::GOLD : UiStyle::WHITE;
-    if (r.header && i > 0) y += 0.6f;
-    UiStyle::Text(windowManager, this, "controlslist_a" + int_to_str(i), 7, y, h, r.action, color);
-    if (!r.keyboard.empty()) UiStyle::Text(windowManager, this, "controlslist_k" + int_to_str(i), 55, y, h, r.keyboard, r.header ? UiStyle::GOLD : UiStyle::WHITE);
-    if (!r.gamepad.empty()) UiStyle::Text(windowManager, this, "controlslist_g" + int_to_str(i), 78, y, h, r.gamepad, r.header ? UiStyle::GOLD : UiStyle::WHITE);
-    y += step;
+  // columnas: acción, teclado, mando. Lo que no entra en su lugar se achica (SetMaxWidth), no pisa la columna de al lado
+  const float colX[2] = { 6.5f, 51.5f }, actionW = 22.5f, keyW = 9.5f, padW = 10.0f;
+  float bottom = 14.0f;
+  for (int c = 0; c < 2; c++) {
+    int headers = 0;
+    for (const Row &r : cols[c]) headers += r.header ? 1 : 0;
+    const float step = std::min(2.9f, (81.0f - 14.0f - headers * 0.7f) / cols[c].size());
+    float y = 14.0f, h = step * 0.8f;
+    for (size_t i = 0; i < cols[c].size(); i++) {
+      const Row &r = cols[c][i];
+      Vector3 color = r.header ? UiStyle::GOLD : UiStyle::WHITE;
+      if (r.header && i > 0) y += 0.7f;
+      std::string id = int_to_str(c) + "_" + int_to_str(i);
+      float x = colX[c];
+      UiStyle::Text(windowManager, this, "controlslist_a" + id, x, y, h, r.action, color)->SetMaxWidth(r.keyboard.empty() ? actionW + keyW + padW : actionW);
+      if (!r.keyboard.empty()) UiStyle::Text(windowManager, this, "controlslist_k" + id, x + actionW + 0.5f, y, h, r.keyboard, color)->SetMaxWidth(keyW);
+      if (!r.gamepad.empty()) UiStyle::Text(windowManager, this, "controlslist_g" + id, x + actionW + keyW + 1.0f, y, h, r.gamepad, color)->SetMaxWidth(padW);
+      y += step;
+    }
+    bottom = std::max(bottom, y);
   }
 
   // ayudas (no hay que hacer nada: funcionan solas)
-  y += 0.6f;
+  float y = bottom + 0.8f;
   const std::string help[] = {
     Tr("Pases: van al compañero al que apuntás; la carga decide si llega, y la calidad del jugador si sale preciso.", "Passes go to the teammate you aim at; the charge decides if it gets there, the player's quality how accurate it is."),
-    Tr("Tiros a menos de 32 m: van al arco y la dirección elige la parte. El potente muy al costado puede irse afuera.", "Shots within 32 m go on goal; the direction picks the spot (middle, in between or post). An aimed-wide power shot can miss."),
-    Tr("Penales y tiros libres: la dirección mueve el aro, la carga da la potencia y los costados al cargar, el efecto.", "Penalties and free kicks: direction moves the ring, shot charges power; left/right while charging adds curve."),
-    Tr("Mando con disposición Xbox. En PlayStation: A = Cruz, B = Círculo, X = Cuadrado, Y = Triángulo, LB/RB = L1/R1, LT/RT = L2/R2.", "Xbox layout. On PlayStation: A = Cross, B = Circle, X = Square, Y = Triangle, LB/RB = L1/R1, LT/RT = L2/R2."),
+    Tr("Tiros a menos de 32 m: van al arco y la dirección elige la parte. El potente muy al costado puede irse afuera.", "Shots within 32 m go on goal; the direction picks the spot. An aimed-wide power shot can miss."),
+    Tr("Mando con disposición Xbox. En PlayStation: A = Cruz, B = Círculo, X = Cuadrado, Y = Triángulo, LB/RB = L1/R1, LT/RT = L2/R2. L3/R3: apretar los sticks.", "Xbox layout. On PlayStation: A = Cross, B = Circle, X = Square, Y = Triangle, LB/RB = L1/R1, LT/RT = L2/R2. L3/R3: click the sticks."),
   };
-  for (int i = 0; i < 4; i++) {
-    UiStyle::Text(windowManager, this, "controlslist_help" + int_to_str(i), 7, y, 2.0f, help[i], UiStyle::MUTED);
+  for (int i = 0; i < 3; i++) {
+    UiStyle::Text(windowManager, this, "controlslist_help" + int_to_str(i), 6.5f, y, 2.0f, help[i], UiStyle::MUTED)->SetMaxWidth(87.0f);
     y += 2.35f;
   }
 

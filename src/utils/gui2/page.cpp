@@ -6,8 +6,37 @@
 
 #include "windowmanager.hpp"
 #include "base/utils.hpp"
+#include "widgets/caption.hpp"
+#include "widgets/image.hpp"
 
 namespace blunted {
+
+  // Los textos de una pantalla no pasan el borde derecho del panel (imagen de fondo) donde están: si no entran, se achican.
+  // De cada texto suelto de la página se toma el panel más chico que contiene su esquina de arriba a la izquierda.
+  static void FitCaptionsToPanels(Gui2Page *page) {
+    struct Box { float x, y, w, h; };
+    std::vector<Box> boxes;
+    std::vector<Gui2Caption*> captions;
+    for (Gui2View *v : page->GetChildren()) {
+      float x, y, w, h;
+      v->GetDerivedPosition(x, y);
+      v->GetSize(w, h);
+      if (dynamic_cast<Gui2Image*>(v) && w >= 15 && h >= 8) boxes.push_back({ x, y, w, h });
+      else if (Gui2Caption *c = dynamic_cast<Gui2Caption*>(v)) captions.push_back(c);
+    }
+    for (Gui2Caption *c : captions) {
+      float x, y;
+      c->GetDerivedPosition(x, y);
+      const Box *best = 0;
+      for (const Box &b : boxes) {
+        if (x < b.x - 0.1f || x > b.x + b.w - 3 || y < b.y - 1 || y > b.y + b.h) continue;
+        if (!best || b.w * b.h < best->w * best->h) best = &b;
+      }
+      if (!best) continue;
+      float room = best->x + best->w - x - 0.8f, now = c->GetMaxWidth();
+      if (room > 2 && (now <= 0 || room < now)) c->SetMaxWidth(room);
+    }
+  }
 
   Gui2Page::Gui2Page(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Frame(windowManager, "page_" + int_to_str(pageData.pageID), 0, 0, 100, 100), pageData(pageData) {
   }
@@ -73,6 +102,7 @@ namespace blunted {
     pageData.properties = boost::shared_ptr<Properties>(new Properties(properties));
     pageData.data = data;
     Gui2Page *page = CreatePage(pageData);
+    if (page) FitCaptionsToPanels(page);
     mostRecentlyCreatedPage = page;
     return page;
     // not going to work: pointer is not persistent, while pagedata is. pageData.pagePointer = CreatePage(pageData);

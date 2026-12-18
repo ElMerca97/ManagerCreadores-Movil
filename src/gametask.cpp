@@ -21,6 +21,7 @@
 // Velocidad del partido como en ManagerCreadores_Final (MatchConfig.SPEEDS, teclas 1-5): se procesan varios pasos
 // de 10 ms del partido por cada paso real. La lee match.cpp para mostrarla en el marcador.
 int creadoresSpeed = 1;
+extern int creadoresPadSpeed, creadoresPadCamera, creadoresPadCameraReset; // del mando: stick derecho a los costados, R3 y L3 (UserEventManager)
 
 void UploadFullbodyModel::Update() {
   for (unsigned int i = 0; i < geometryToUpload.size(); i++) {
@@ -144,11 +145,20 @@ void GameTask::ProcessPhase() {
     GetControllers().at(i)->Process();
   }
 
+  if (!match) creadoresPadSpeed = creadoresPadCamera = creadoresPadCameraReset = 0; // en los menús no se acumulan
   if (match) {
     const int speeds[5] = { 1, 2, 4, 6, 16 };
     for (int i = 0; i < 5; i++) {
       if (!UserEventManager::GetInstance().GetKeyboardState(SDLK_1 + i)) continue;
       UserEventManager::GetInstance().SetKeyboardState(SDLK_1 + i, false);
+      creadoresSpeed = speeds[i];
+      match->SpamMessage(Tr("Velocidad x", "Speed x") + int_to_str(creadoresSpeed), 1000);
+    }
+    if (creadoresPadSpeed) {
+      int i = 0;
+      while (i < 4 && speeds[i] < creadoresSpeed) i++;
+      i = clamp(i + creadoresPadSpeed, 0, 4);
+      creadoresPadSpeed = 0;
       creadoresSpeed = speeds[i];
       match->SpamMessage(Tr("Velocidad x", "Speed x") + int_to_str(creadoresSpeed), 1000);
     }

@@ -19,6 +19,7 @@ namespace blunted {
     image = windowManager->CreateImage2D(name, w, h, true);
 
     captionView = new Gui2Caption(windowManager, name + "caption", 1.2, 0.3, width_percent, height_percent - 0.6, caption);
+    captionView->SetMaxWidth(width_percent - 2.4f); // que el texto no se salga del botón
     this->AddView(captionView);
     captionView->Show();
 

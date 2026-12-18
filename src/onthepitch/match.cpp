@@ -39,6 +39,7 @@
 #include "lang.hpp"
 
 extern int creadoresMouseWheel; // vueltas de la rueda del ratón, las suma UserEventManager
+extern int creadoresPadCamera, creadoresPadCameraReset; // R3 / L3 del mando
 extern int creadoresSpeed;      // velocidad x1..x16 (teclas 1-5), gametask.cpp
 
 const unsigned int replaySize_ms = 10000;
@@ -960,6 +961,7 @@ void Match::UpdateIngameCamera() {
       int newMode = camMode;
       for (int m = 0; m < e_Cam_Count; m++) if (KeyOnce(SDLK_F1 + m)) newMode = m;
       if (bench && KeyOnce(SDLK_c)) newMode = (camMode + 1) % e_Cam_Count;
+      if (creadoresPadCamera) { newMode = (camMode + creadoresPadCamera) % e_Cam_Count; creadoresPadCamera = 0; }
       if (newMode != camMode) {
         camMode = newMode;
         SpamMessage(Tr("Cámara: ", "Camera: ") + Tr(camNames[camMode][0], camNames[camMode][1]), 1500);
@@ -972,7 +974,9 @@ void Match::UpdateIngameCamera() {
         camZoom = clamp(camZoom * pow(0.9f, (float)zoomSteps), 0.2f, 1.8f); // hasta 500 %
         SpamMessage("Zoom " + int_to_str(int(round(100.0f / camZoom))) + "%", 1000);
       }
-      if (KeyOnce(SDLK_BACKSPACE)) {
+      bool padReset = creadoresPadCameraReset > 0;
+      creadoresPadCameraReset = 0;
+      if (KeyOnce(SDLK_BACKSPACE) || padReset) {
         camZoom = 1.0f;
         SpamMessage(Tr("Cámara restablecida", "Camera reset"), 1000);
       }

@@ -87,6 +87,15 @@ namespace blunted {
     float zoomy;
     renderedTextHeightPix = (float)std::max(1, std::min(refH, textOutlineSurfTmp->h));
     zoomy = (float)(h - y_margin * 2) / renderedTextHeightPix;
+    int fitOffsetY = 0;
+    if (maxWidth_percent > 0) {
+      int mx, my, mw, mh;
+      windowManager->GetCoordinates(0, 0, maxWidth_percent, 1, mx, my, mw, mh);
+      if (resW * zoomy > mw && resW > 0) { // no entra: más chico y centrado en la altura
+        zoomy = std::max(0.05f, (float)mw / resW);
+        fitOffsetY = std::max(0, int((h - renderedTextHeightPix * zoomy) * 0.5f));
+      }
+    }
     SDL_Surface *textOutlineSurf = zoomSurface(textOutlineSurfTmp, zoomy, zoomy, 1);
     SDL_Surface *textSurf = zoomSurface(textSurfTmp, zoomy, zoomy, 1);
     SDL_FreeSurface(textOutlineSurfTmp);
@@ -113,12 +122,12 @@ namespace blunted {
 
     SDL_Rect dstRect;
     dstRect.x = 0;
-    dstRect.y = 0;
+    dstRect.y = fitOffsetY;
     dstRect.w = 10000;
     dstRect.h = 10000;
     SDL_BlitSurface(textOutlineSurf, NULL, surface, &dstRect);
     dstRect.x = round(outlineWidth * zoomy);
-    dstRect.y = round(outlineWidth * zoomy);
+    dstRect.y = fitOffsetY + round(outlineWidth * zoomy);
     SDL_BlitSurface(textSurf, NULL, surface, &dstRect);
     if (transparency > 0.0f) {
       sdl_setsurfacealpha(surface, (1.0f - transparency) * 255);

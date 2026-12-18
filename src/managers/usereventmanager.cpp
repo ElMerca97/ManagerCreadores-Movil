@@ -24,6 +24,10 @@
 #include <algorithm>
 
 int creadoresMouseWheel = 0; // la lee (y pone a cero) la cámara del partido, onthepitch/match.cpp
+// mando, lo mismo que el teclado tiene en el partido: R3 = otra cámara (F1-F10), L3 = restablecerla (Retroceso),
+// stick derecho arriba/abajo = zoom (+ -; suma a la rueda) y a los costados = velocidad (1-5). Los leen match.cpp y gametask.cpp
+int creadoresPadCamera = 0, creadoresPadCameraReset = 0, creadoresPadSpeed = 0;
+namespace { int rightStickState[16][2]; } // -1, 0, 1 por eje: un paso por cada vez que se empuja
 
 namespace blunted {
 
@@ -174,8 +178,16 @@ namespace blunted {
         switch (event.caxis.axis) {
           case SDL_CONTROLLER_AXIS_LEFTX: stick[joyID][0] = event.caxis.value; break;
           case SDL_CONTROLLER_AXIS_LEFTY: stick[joyID][1] = event.caxis.value; break;
-          case SDL_CONTROLLER_AXIS_RIGHTX: joyAxis[joyID][3] = event.caxis.value; break;
-          case SDL_CONTROLLER_AXIS_RIGHTY: joyAxis[joyID][4] = event.caxis.value; break;
+          case SDL_CONTROLLER_AXIS_RIGHTX:
+          case SDL_CONTROLLER_AXIS_RIGHTY: {
+            bool horizontal = event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX;
+            joyAxis[joyID][horizontal ? 3 : 4] = event.caxis.value;
+            int &state = rightStickState[joyID & 15][horizontal ? 0 : 1], v = event.caxis.value;
+            int now = v > 22000 ? 1 : v < -22000 ? -1 : abs(v) < 9000 ? 0 : state;
+            if (now != state && now != 0) { if (horizontal) creadoresPadSpeed += now; else creadoresMouseWheel -= now; } // arriba (negativo) acerca
+            state = now;
+            break;
+          }
           case SDL_CONTROLLER_AXIS_TRIGGERLEFT: trigger[joyID][0] = event.caxis.value; break;
           case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: trigger[joyID][1] = event.caxis.value; break;
         }
@@ -203,6 +215,8 @@ namespace blunted {
         }
         joyButtonPressedMutex.lock();
         if (slot >= 0) joyButtonPressed[joyID][slot] = down;
+        if (down && b == SDL_CONTROLLER_BUTTON_RIGHTSTICK) creadoresPadCamera++;
+        if (down && b == SDL_CONTROLLER_BUTTON_LEFTSTICK) creadoresPadCameraReset++;
         int d = b == SDL_CONTROLLER_BUTTON_DPAD_UP ? 0 : b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1 : b == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? 2 : b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 3 : -1;
         if (d >= 0) { dpad[joyID][d] = down; PutControllerAxis(joyID); }
         joyButtonPressedMutex.unlock();

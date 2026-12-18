@@ -7,11 +7,22 @@
 #include "../../onthepitch/humangamer.hpp"
 #include "../../onthepitch/player/controller/humancontroller.hpp"
 #include "../../lang.hpp"
+#include "../../main.hpp"
+#include "../../gamedefines.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 namespace {
+  // la tecla que el jugador tiene puesta (Ajustes > Controles > Teclado): la ayuda decía "D" aunque el tiro es la A
+  std::string KeyName(e_ButtonFunction f) {
+    std::string n = SDL_GetKeyName((SDL_Keycode)GetConfiguration()->GetInt(("input_keyboard_" + int_to_str(f)).c_str(), (SDL_Keycode)defaultKeyIDs[f]));
+    std::transform(n.begin(), n.end(), n.begin(), ::toupper);
+    return n;
+  }
+  std::string ShotKey() { return KeyName(e_ButtonFunction_Shot); }
+  std::string DribbleKey() { return KeyName(e_ButtonFunction_Dribble); }
+
   const float boxW = 32, boxH = 7, boxY = 91;
   float boxX[2] = { 2, 100 - 2 - boxW }; // el constructor los lleva a las esquinas reales de la pantalla
   const float barH = 1.6f, barY = boxY - barH - 0.6f;
@@ -100,7 +111,7 @@ Gui2MatchHud::Gui2MatchHud(Gui2WindowManager *windowManager, Match *match) : Gui
   spinDot->LoadImage("media/menu/ui/aim_dot.png");
   AddView(spinDot);
   spinShown = -1;
-  aimHelp = new Gui2Caption(windowManager, "game_hud_aimhelp", boxX[0], barY - 3.0f, 60, 2.6f, Tr("Flechas: apuntar  ·  Mantené D: potencia", "Arrows: aim  ·  Hold D: power"));
+  aimHelp = new Gui2Caption(windowManager, "game_hud_aimhelp", boxX[0], barY - 3.0f, 60, 2.6f, Tr("Flechas: apuntar  ·  Mantené " + ShotKey() + ": potencia", "Arrows: aim  ·  Hold " + ShotKey() + ": power"));
   aimHelp->SetColor(text);
   aimHelp->SetOutlineColor(outline);
   AddView(aimHelp);
@@ -133,9 +144,9 @@ void Gui2MatchHud::PutSpin(int team) {
                                 "SPIN MODE  ·  Stick: contact point (sides: curve, top: dip, bottom: float)  ·  Hold SHOT: power")
                            : Tr("Stick: apuntar  ·  Mantené TIRO: potencia  ·  TIRO ↓: rosca  ·  EFECTO: punto de golpe", "Stick: aim  ·  Hold SHOT: power  ·  SHOT ↓: finesse  ·  SPIN: contact point"));
 #else
-    aimHelp->SetCaption(on ? Tr("MODO EFECTO  ·  Flechas: dónde le pegás (costados: efecto, arriba: cae, abajo: flota)  ·  Mantené D: potencia  ·  R: apuntar",
-                                "SPIN MODE  ·  Arrows: contact point (sides: curve, top: dip, bottom: float)  ·  Hold D: power  ·  R: aim")
-                           : Tr("Flechas: apuntar  ·  Mantené D: potencia (y flechas: efecto)  ·  Regate + D: rosca  ·  R: modo efecto", "Arrows: aim  ·  Hold D: power (arrows: curve)  ·  Dribble + D: finesse  ·  R: spin mode"));
+    aimHelp->SetCaption(on ? Tr("MODO EFECTO  ·  Flechas: dónde le pegás (costados: efecto, arriba: cae, abajo: flota)  ·  Mantené " + ShotKey() + ": potencia  ·  R: apuntar",
+                                "SPIN MODE  ·  Arrows: contact point (sides: curve, top: dip, bottom: float)  ·  Hold " + ShotKey() + ": power  ·  R: aim")
+                           : Tr("Flechas: apuntar  ·  Mantené " + ShotKey() + ": potencia (y flechas: efecto)  ·  " + DribbleKey() + " + " + ShotKey() + ": rosca  ·  R: modo efecto", "Arrows: aim  ·  Hold " + ShotKey() + ": power (arrows: curve)  ·  " + DribbleKey() + " + " + ShotKey() + ": finesse  ·  R: spin mode"));
 #endif
     aimHelp->SetPosition(team == 0 ? boxX[0] : boxX[1] + boxW - aimHelp->GetTextWidthPercent(), barY - 3.0f);
   }
@@ -206,7 +217,7 @@ void Gui2MatchHud::Put() {
                         : freeKickShown ? Tr("Stick: apuntar  ·  Mantené TIRO: potencia  ·  TIRO ↓: rosca  ·  EFECTO: punto de golpe", "Stick: aim  ·  Hold SHOT: power  ·  SHOT ↓: finesse  ·  SPIN: contact point") : Tr("Stick: apuntar  ·  Mantené TIRO: potencia", "Stick: aim  ·  Hold SHOT: power"));
 #else
     else aimHelp->SetCaption(Aim::Ground() ? Tr("Flechas: mover el círculo  ·  Mantené un pase o tiro: comba (y flechas: efecto)", "Arrows: move the circle  ·  Hold pass/shot: loft (arrows: curve)")
-                        : freeKickShown ? Tr("Flechas: apuntar  ·  Mantené D: potencia (y flechas: efecto)  ·  Regate + D: rosca  ·  R: modo efecto", "Arrows: aim  ·  Hold D: power (arrows: curve)  ·  Dribble + D: finesse  ·  R: spin mode") : Tr("Flechas: apuntar  ·  Mantené D: potencia", "Arrows: aim  ·  Hold D: power"));
+                        : freeKickShown ? Tr("Flechas: apuntar  ·  Mantené " + ShotKey() + ": potencia (y flechas: efecto)  ·  " + DribbleKey() + " + " + ShotKey() + ": rosca  ·  R: modo efecto", "Arrows: aim  ·  Hold " + ShotKey() + ": power (arrows: curve)  ·  " + DribbleKey() + " + " + ShotKey() + ": finesse  ·  R: spin mode") : Tr("Flechas: apuntar  ·  Mantené " + ShotKey() + ": potencia", "Arrows: aim  ·  Hold " + ShotKey() + ": power"));
 #endif
     curveShown = -9;
     aimHelp->SetPosition(team == 0 ? boxX[0] : boxX[1] + boxW - aimHelp->GetTextWidthPercent(), barY - 3.0f);

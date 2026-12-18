@@ -200,7 +200,12 @@ EditorPlayerPage::EditorPlayerPage(Gui2WindowManager *windowManager, const Gui2P
   windowManager->GetCoordinates(previewX0, 10, previewX1 - previewX0, 83, previewRect[0], previewRect[1], pw, ph);
   previewRect[2] = previewRect[0] + pw;
   previewRect[3] = previewRect[1] + ph;
-  Text(windowManager, this, "editor_player_help", 6, 6, 80, 2.6, Tr("Los cambios se guardan al momento  ·  Esc para volver", "Changes are saved right away  ·  Esc to go back"), MUTED);
+  // con carta, la ayuda va abajo del panel angosto de la izquierda (arriba no entraba)
+  if (appearance) Text(windowManager, this, "editor_player_help", 6, 6, 80, 2.6, Tr("Los cambios se guardan al momento  ·  Esc para volver", "Changes are saved right away  ·  Esc to go back"), MUTED);
+  else {
+    Text(windowManager, this, "editor_player_help", 6, 87, previewX0 - 7, 2.4f, Tr("Los cambios se guardan al momento", "Changes are saved right away"), MUTED);
+    Text(windowManager, this, "editor_player_help2", 6, 90.5f, previewX0 - 7, 2.4f, Tr("Esc para volver", "Esc to go back"), MUTED);
+  }
   card = 0;
   if (!appearance) {
     card = new PlayerCard(windowManager, "editor_player_card", 6, 14, cardH, playerID);

@@ -31,6 +31,9 @@ namespace blunted {
       std::string GetCaption() { return caption; }
 
       float GetTextWidthPercent() { return textWidth_percent; }
+      // ancho máximo (en % de pantalla): si el texto no entra se achica en vez de salirse del cuadro; 0 = sin límite
+      void SetMaxWidth(float w) { if (w != maxWidth_percent) { maxWidth_percent = w; Redraw(); } }
+      float GetMaxWidth() const { return maxWidth_percent; }
       float GetTextWidthPercent(int subStrLength);
 
     protected:
@@ -41,6 +44,7 @@ namespace blunted {
       Vector3 outlineColor;
       float transparency;
       float textWidth_percent;
+      float maxWidth_percent = 0;
       int renderedTextHeightPix;
 
   };

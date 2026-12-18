@@ -755,8 +755,11 @@ CareerStatsPage::CareerStatsPage(Gui2WindowManager *windowManager, const Gui2Pag
   grid->Show();
 
   Career::Record total = Career::ClubRecord(club);
-  float y = 50;
-  auto line = [&](const std::string &name, const std::string &text) { Text(windowManager, this, name, 6, y, 52, 2.5f * TS, text); y += 3.4f; };
+  // las líneas van debajo de la tabla (pisaban "De visitante") y entran antes de "Seguidores"
+  float gridW, gridH;
+  grid->GetSize(gridW, gridH);
+  float y = std::max(50.0f, 11 + gridH + 0.8f), lineStep = std::min(3.4f, (68.5f - y) / 5), lineH = std::min(2.5f * TS, lineStep * 0.9f);
+  auto line = [&](const std::string &name, const std::string &text) { Text(windowManager, this, name, 6, y, 52, lineH, text); y += lineStep; };
   Career::Fixture win = Career::BiggestWin(club, true), loss = Career::BiggestWin(club, false);
   line("stats_eff", Tr("Efectividad: ", "Points won: ") + (total.played ? int_to_str((total.won * 3 + total.drawn) * 100 / (total.played * 3)) : std::string("0")) + "%   ·   " +
        Tr("Promedio de gol: ", "Goals per game: ") + (total.played ? real_to_str(total.goalsFor / (float)total.played).substr(0, 4) : std::string("0")));
