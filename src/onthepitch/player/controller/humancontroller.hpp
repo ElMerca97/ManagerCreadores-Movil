@@ -57,6 +57,7 @@ class HumanController : public PlayerController {
     int spinSector, spinSteps, spinSign, spinSide;
     int spinVar; // qué skill se pide: 52 ruleta, 53 bicicleta, 54 elástica, 55 croqueta (Habilidad + Regate / Pase corto / Pase alto)
     unsigned long spinLast_ms, spinUntil_ms;
+    bool spinViewKey; // R (teclado) / Back (mando) apretada: modo efecto del tiro libre (aim.cpp)
     bool heldSkill, heldSprint, heldSwitch, heldDribble; // modificadores apretados en algún momento de la carga (no hace falta soltarlos después del botón)
 
     // stuff to keep track of analog stick (or keys even) so that we can use a direction once it's been pointed in for a while, instead of directly

@@ -577,7 +577,7 @@ void Humanoid::Process() {
         Vector3 touchVec = GetShotVector(match, CastPlayer(), nextStartPos, nextStartAngle, nextBodyAngle, CalculateOutgoingMovement(currentAnim->positions), currentAnim, currentAnim->frameNum, spatialState, decayingPositionOffset, xRot, yRot, zRot, currentAnim->originatingCommand.touchInfo.autoDirectionBias);
         if (Aim::For(CastPlayer())) { // penal / tiro libre con aro: al aro, con el efecto elegido
           xRot = yRot = 0;
-          touchVec = Aim::ShotVector(CastPlayer(), match->GetBall()->Predict(0), zRot);
+          touchVec = Aim::ShotVector(CastPlayer(), match->GetBall()->Predict(0), zRot, &xRot, &yRot); // y el golpe arriba / abajo
           bumpyRideBias = 0;
         }
 

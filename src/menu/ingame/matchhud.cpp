@@ -92,6 +92,14 @@ Gui2MatchHud::Gui2MatchHud(Gui2WindowManager *windowManager, Match *match) : Gui
   AddView(curveText);
   curveShown = -9;
   freeKickShown = false;
+  const float ballH = 7.0f, ballW = ballH / windowManager->GetAspectRatio();
+  spinBall = new Gui2Image(windowManager, "game_hud_spinball", 0, 0, ballW, ballH);
+  spinBall->LoadImage("media/menu/ui/aim_ball.png");
+  AddView(spinBall);
+  spinDot = new Gui2Image(windowManager, "game_hud_spindot", 0, 0, ballW * 0.25f, ballH * 0.25f);
+  spinDot->LoadImage("media/menu/ui/aim_dot.png");
+  AddView(spinDot);
+  spinShown = -1;
   aimHelp = new Gui2Caption(windowManager, "game_hud_aimhelp", boxX[0], barY - 3.0f, 60, 2.6f, Tr("Flechas: apuntar  ·  Mantené D: potencia", "Arrows: aim  ·  Hold D: power"));
   aimHelp->SetColor(text);
   aimHelp->SetOutlineColor(outline);
@@ -106,7 +114,39 @@ Gui2MatchHud::Gui2MatchHud(Gui2WindowManager *windowManager, Match *match) : Gui
   zoneGood->Hide();
   zoneOver->Hide();
   curveText->Hide();
+  spinBall->Hide();
+  spinDot->Hide();
   for (int t = 0; t < 2; t++) for (int c = 0; c < 3; c++) stamina[t][c]->Hide();
+}
+
+// modo efecto (Aim::SpinView): la pelota con el punto de golpe al costado de la barra; arriba de todo, qué hacen las flechas
+void Gui2MatchHud::PutSpin(int team) {
+  bool on = Aim::SpinView();
+  float dx = -Aim::Curve(), dy = Aim::Topspin(); // pegarle a la derecha curva a la izquierda
+  int state = on ? 1 + int(std::round((dx + 1) * 20)) * 100 + int(std::round((dy + 1) * 20)) : 0;
+  if (state == spinShown) return;
+  bool modeChanged = spinShown < 0 || (spinShown > 0) != on;
+  spinShown = state;
+  if (modeChanged) {
+#ifdef __ANDROID__
+    aimHelp->SetCaption(on ? Tr("MODO EFECTO  ·  Stick: dónde le pegás (costados: efecto, arriba: cae, abajo: flota)  ·  Mantené TIRO: potencia",
+                                "SPIN MODE  ·  Stick: contact point (sides: curve, top: dip, bottom: float)  ·  Hold SHOT: power")
+                           : Tr("Stick: apuntar  ·  Mantené TIRO: potencia  ·  TIRO ↓: rosca  ·  EFECTO: punto de golpe", "Stick: aim  ·  Hold SHOT: power  ·  SHOT ↓: finesse  ·  SPIN: contact point"));
+#else
+    aimHelp->SetCaption(on ? Tr("MODO EFECTO  ·  Flechas: dónde le pegás (costados: efecto, arriba: cae, abajo: flota)  ·  Mantené D: potencia  ·  R: apuntar",
+                                "SPIN MODE  ·  Arrows: contact point (sides: curve, top: dip, bottom: float)  ·  Hold D: power  ·  R: aim")
+                           : Tr("Flechas: apuntar  ·  Mantené D: potencia (y flechas: efecto)  ·  Regate + D: rosca  ·  R: modo efecto", "Arrows: aim  ·  Hold D: power (arrows: curve)  ·  Dribble + D: finesse  ·  R: spin mode"));
+#endif
+    aimHelp->SetPosition(team == 0 ? boxX[0] : boxX[1] + boxW - aimHelp->GetTextWidthPercent(), barY - 3.0f);
+  }
+  if (!on) { spinBall->Hide(); spinDot->Hide(); return; }
+  float bh = 7.0f, bw = bh / windowManager->GetAspectRatio(); // la pelota, arriba de la barra del lado del que patea
+  float bx = team == 0 ? boxX[0] + boxW - bw : boxX[1], by = barY - 3.6f - bh;
+  spinBall->SetPosition(bx, by);
+  spinBall->Show();
+  float dw = bw * 0.25f, dh = bh * 0.25f, r = 0.36f;
+  spinDot->SetPosition(bx + bw * (0.5f + dx * r) - dw * 0.5f, by + bh * (0.5f - dy * r) - dh * 0.5f);
+  spinDot->Show();
 }
 
 void Gui2MatchHud::Put() {
@@ -148,7 +188,7 @@ void Gui2MatchHud::Put() {
   }
   if (team != barTeam || (team >= 0 && aiming != (aimHelp->IsVisible()))) {
     barTeam = team;
-    if (team < 0) { barBack->Hide(); barFill->Hide(); aimHelp->Hide(); zoneGood->Hide(); zoneOver->Hide(); curveText->Hide(); return; }
+    if (team < 0) { barBack->Hide(); barFill->Hide(); aimHelp->Hide(); zoneGood->Hide(); zoneOver->Hide(); curveText->Hide(); spinBall->Hide(); spinDot->Hide(); spinShown = -1; return; }
     barBack->SetPosition(boxX[team], barY);
     barFill->SetPosition(boxX[team] + 0.4f, barY + 0.35f);
     zoneGood->SetPosition(boxX[team] + 0.4f + (boxW - 0.8f) * 0.5f, barY + barH);
@@ -160,9 +200,14 @@ void Gui2MatchHud::Put() {
     bool pad = false;
     for (HumanGamer *gamer : match->GetTeam(team)->GetHumanGamers()) pad |= gamer->GetHIDevice()->GetDeviceType() == e_HIDeviceType_Gamepad;
     if (pad) aimHelp->SetCaption(Aim::Ground() ? Tr("Stick: mover el círculo  ·  Mantené un pase o tiro: comba (y stick: efecto)", "Stick: move the circle  ·  Hold pass/shot: loft (stick: curve)")
-                        : freeKickShown ? Tr("Stick: apuntar  ·  Mantené B: potencia (y stick: efecto)", "Stick: aim  ·  Hold B: power (stick: curve)") : Tr("Stick: apuntar  ·  Mantené B: potencia", "Stick: aim  ·  Hold B: power"));
+                        : freeKickShown ? Tr("Stick: apuntar  ·  Mantené B: potencia (y stick: efecto)  ·  RT + B: rosca  ·  Back: modo efecto", "Stick: aim  ·  Hold B: power (stick: curve)  ·  RT + B: finesse  ·  Back: spin mode") : Tr("Stick: apuntar  ·  Mantené B: potencia", "Stick: aim  ·  Hold B: power"));
+#ifdef __ANDROID__
+    else aimHelp->SetCaption(Aim::Ground() ? Tr("Stick: mover el círculo  ·  Mantené PASE o TIRO: comba (y stick: efecto)", "Stick: move the circle  ·  Hold PASS/SHOT: loft (stick: curve)")
+                        : freeKickShown ? Tr("Stick: apuntar  ·  Mantené TIRO: potencia  ·  TIRO ↓: rosca  ·  EFECTO: punto de golpe", "Stick: aim  ·  Hold SHOT: power  ·  SHOT ↓: finesse  ·  SPIN: contact point") : Tr("Stick: apuntar  ·  Mantené TIRO: potencia", "Stick: aim  ·  Hold SHOT: power"));
+#else
     else aimHelp->SetCaption(Aim::Ground() ? Tr("Flechas: mover el círculo  ·  Mantené un pase o tiro: comba (y flechas: efecto)", "Arrows: move the circle  ·  Hold pass/shot: loft (arrows: curve)")
-                        : freeKickShown ? Tr("Flechas: apuntar  ·  Mantené D: potencia (y flechas: efecto)", "Arrows: aim  ·  Hold D: power (arrows: curve)") : Tr("Flechas: apuntar  ·  Mantené D: potencia", "Arrows: aim  ·  Hold D: power"));
+                        : freeKickShown ? Tr("Flechas: apuntar  ·  Mantené D: potencia (y flechas: efecto)  ·  Regate + D: rosca  ·  R: modo efecto", "Arrows: aim  ·  Hold D: power (arrows: curve)  ·  Dribble + D: finesse  ·  R: spin mode") : Tr("Flechas: apuntar  ·  Mantené D: potencia", "Arrows: aim  ·  Hold D: power"));
+#endif
     curveShown = -9;
     aimHelp->SetPosition(team == 0 ? boxX[0] : boxX[1] + boxW - aimHelp->GetTextWidthPercent(), barY - 3.0f);
     barBack->Show();
@@ -170,11 +215,14 @@ void Gui2MatchHud::Put() {
     barPercent = -1;
   }
   if (team < 0) return;
-  float curve = std::round(Aim::Curve() * 10) / 10;
-  if (freeKickShown && curve != curveShown) {
-    curveShown = curve;
-    int amount = int(std::fabs(curve) * 100);
-    curveText->SetCaption(amount == 0 ? Tr("Sin efecto", "No curve") : (curve < 0 ? Tr("Efecto a la izquierda ", "Curve left ") : Tr("Efecto a la derecha ", "Curve right ")) + int_to_str(amount) + "%");
+  PutSpin(team);
+  float curve = std::round(Aim::Curve() * 10) / 10, top = Aim::SpinView() ? std::round(Aim::Topspin() * 10) / 10 : 0;
+  if (freeKickShown && curve * 100 + top != curveShown) {
+    curveShown = curve * 100 + top;
+    int amount = int(std::fabs(curve) * 100), topAmount = int(std::fabs(top) * 100);
+    std::string caption = amount == 0 ? Tr("Sin efecto", "No curve") : (curve < 0 ? Tr("Efecto a la izquierda ", "Curve left ") : Tr("Efecto a la derecha ", "Curve right ")) + int_to_str(amount) + "%";
+    if (topAmount > 0) caption += (top > 0 ? Tr("  ·  cae ", "  ·  dip ") : Tr("  ·  flota ", "  ·  float ")) + int_to_str(topAmount) + "%";
+    curveText->SetCaption(caption);
     curveText->SetPosition(team == 0 ? boxX[0] + boxW + 1.5f : boxX[1] - 1.5f - curveText->GetTextWidthPercent(), barY - 0.6f);
     curveText->Show();
   }

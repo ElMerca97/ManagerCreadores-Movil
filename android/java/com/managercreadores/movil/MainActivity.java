@@ -27,7 +27,8 @@ public class MainActivity extends SDLActivity {
 
     // funciones del juego (e_ButtonFunction, hid/ihidevice.hpp)
     static final int F_LONGPASS = 4, F_HIGHPASS = 5, F_SHORTPASS = 6, F_SHOT = 7, F_SLIDING = 9, F_PRESSURE = 10,
-                     F_TEAMPRESSURE = 11, F_SWITCH = 12, F_SPECIAL = 13, F_SPRINT = 14, F_DRIBBLE = 15;
+                     F_TEAMPRESSURE = 11, F_SWITCH = 12, F_SPECIAL = 13, F_SPRINT = 14, F_DRIBBLE = 15, F_SELECT = 16;
+    private TextView spinButton; // EFECTO: solo en tiros libres con aro (nativePadMode trae 8 = se puede, 16 = prendido)
 
     public static native void nativeStick(float x, float y);
     public static native void nativeButton(int function, boolean down);
@@ -107,6 +108,20 @@ public class MainActivity extends SDLActivity {
         action(dp(74), dp(236), dp(16), 0,
                "SPRINT", "↕↔ habilidad", F_SPRINT, swipes(new Swipe("BICICLETA", F_SPECIAL, F_DRIBBLE), new Swipe("CROQUETA", F_SPECIAL, F_HIGHPASS), sideSkill, sideSkill),
                "SPRINT", "", F_SPRINT, null);
+        spinButton = circle(matchPad, "EFECTO", dp(70), Gravity.BOTTOM | Gravity.END, dp(140), dp(118), 0x6620A0C8);
+        spinButton.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        spinButton.setVisibility(View.GONE);
+        spinButton.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN: v.setAlpha(1f); nativeButton(F_SELECT, true); return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL: v.setAlpha(0.75f); nativeButton(F_SELECT, false); return true;
+                }
+                return true;
+            }
+        });
         keyButton(matchPad, "II", KeyEvent.KEYCODE_ESCAPE, dp(46), Gravity.TOP | Gravity.END, dp(12), 0).setTranslationY(dp(10)); // pausa
         mLayout.addView(matchPad, new FrameLayout.LayoutParams(full));
 
@@ -119,6 +134,9 @@ public class MainActivity extends SDLActivity {
         public void run() {
             int mode = 0;
             try { mode = nativePadMode(); } catch (UnsatisfiedLinkError e) { return; }
+            spinButton.setVisibility((mode & 8) != 0 ? View.VISIBLE : View.GONE);
+            spinButton.setText((mode & 16) != 0 ? "APUNTAR" : "EFECTO");
+            mode &= 7;
             if (mode != padMode) {
                 boolean wasMatch = padMode == 1 || padMode == 2, isMatch = mode == 1 || mode == 2;
                 pad.setTranslationY(mode == 3 ? -dp(64) : 0); // desde el banco: arriba de los recuadros de los jugadores

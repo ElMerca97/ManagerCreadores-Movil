@@ -28,6 +28,7 @@
 #include "utils/animationextensions/footballanimationextension.hpp"
 #include "../../AIsupport/AIfunctions.hpp"
 #include "../playerbase.hpp"
+#include "../../aim.hpp"
 
 e_TouchType GetTouchTypeForBodyPart(const std::string &bodypartname) {
   if (bodypartname.find("foot") != std::string::npos ||
@@ -351,6 +352,8 @@ Vector3 GetTrapVector(Match *match, Player *player, const Vector3 &nextStartPos,
 
 }
 
+int forcedCpuShotType = 0; // orden de prueba "tirocpu <tipo>" (menu/menutask.cpp)
+
 Vector3 GetShotVector(Match *match, Player *player, const Vector3 &nextStartPos, radian nextStartAngle, radian nextBodyAngle, const Vector3 &outgoingMovement, const Anim *currentAnim, int frameNum, const SpatialState &spatialState, const Vector3 &positionOffset, radian &xRot, radian &yRot, radian &zRot, float autoDirectionBias) {
 
   Ball *ball = match->GetBall();
@@ -410,7 +413,8 @@ Vector3 GetShotVector(Match *match, Player *player, const Vector3 &nextStartPos,
   if (Verbose()) printf("(power) animMaxPowerFactor: %f\n", animMaxPowerFactor);
 
   // tipos de tiro de una persona (HumanController, como el FC): colocado más suave y con rosca; potente más fuerte y menos preciso
-  const int shotType = currentAnim->originatingCommand.touchInfo.shotType;
+  int shotType = currentAnim->originatingCommand.touchInfo.shotType;
+  if (shotType == 0 && forcedCpuShotType) shotType = forcedCpuShotType; // pruebas: los tiros de la CPU como los de una persona
   if (shotType > 1) Log(e_Notice, "Humanoid", "tiro", shotType == 2 ? "colocado" : shotType == 3 ? "potente" : shotType == 4 ? "picada" : "rabona");
   if (shotType == 2) adaptedDesiredPower *= 0.72f;
   if (shotType == 3) adaptedDesiredPower *= 1.2f;
@@ -545,7 +549,22 @@ Vector3 GetShotVector(Match *match, Player *player, const Vector3 &nextStartPos,
   radian amount = bodyTouchAngle * 0.25f;
   shot.Rotate2D(amount * (0.4f + 0.6f * NormalizedClamp(shot.GetLength(), 0.0f, 70.0f)));
   zRot = amount * -420 + (random(-20, 20) * plannedCurveFactor);
-  if (shotType == 2) { shot.Rotate2D(amount * 0.25f); zRot *= 1.8f; } // colocado: rosca hacia el palo lejano
+  if (shotType == 2) { // colocado, como el finesse del FC: rosca hacia adentro, sale por afuera del palo y se cierra
+    Vector3 ballPos = ball->Predict(0), flat = shot.Get2D();
+    float goalX = -player->GetTeam()->GetSide() * pitchHalfW, h = flat.GetLength();
+    Vector3 dir = flat.GetNormalized(Vector3(goalX > 0 ? 1 : -1, 0, 0)), left(-dir.coords[1], dir.coords[0], 0);
+    float dist = std::fabs(dir.coords[0]) > 0.2f ? (goalX - ballPos.coords[0]) / dir.coords[0] : -1; // hasta la línea de gol
+    if (dist > 3 && dist < 40 && h > 5) {
+      Vector3 aim = ballPos.Get2D() + dir * dist;
+      float amount01 = 0.6f + 0.4f * clamp(player->GetStat("technical_shot"), 0.0f, 1.0f); // mejor rematador, más rosca
+      zRot = -Aim::InwardCurve(ballPos, aim) * amount01 * Aim::CURVE_MAX * 0.85f + random(-8, 8) * randomCurveFactor;
+      float lateral = Aim::Lateral(ballPos.coords[2], h, shot.coords[2], dist, zRot);
+      shot = (dir * dist - left * lateral).GetNormalized(dir) * h + Vector3(0, 0, shot.coords[2]); // sale hacia afuera
+    } else {
+      zRot *= 1.8f;
+    }
+    Log(e_Notice, "Humanoid", "rosca", "zRot " + real_to_str(zRot) + " a " + real_to_str(dist) + " m");
+  }
   if (shotType == 3) zRot *= 0.3f;
 
   //SetRedDebugPilon(match->GetBall()->Predict(0).Get2D() + touchVec.Get2D() * 0.4f);

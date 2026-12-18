@@ -8,6 +8,7 @@
 
 #include "../../AIsupport/AIfunctions.hpp"
 #include "../../aim.hpp"
+#include "managers/usereventmanager.hpp"
 
 #include "../../../main.hpp"
 
@@ -228,7 +229,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
         command.touchInfo.desiredDirection = AI_GetShotDirection(CastPlayer(), command.touchInfo.inputDirection, command.touchInfo.autoDirectionBias, shotType == 3 ? potentSideScale : 0.9f);
         if (Aim::For(CastPlayer())) { // penal / tiro libre con aro: la animación sale hacia el aro
           command.touchInfo.desiredDirection = (Aim::Target() - CastPlayer()->GetPosition()).Get2D().GetNormalized(command.touchInfo.desiredDirection);
-          Aim::Fire(CastPlayer());
+          Aim::Fire(CastPlayer(), 3, shotType == 2);
         }
 
         if (shotType == 6) { // rabona: primero la anim propia (specialvar1 60); si no encaja con la pelota, el tiro normal que sigue
@@ -581,6 +582,13 @@ void HumanController::Process() {
   if (aimInput.GetLength() < analogStickDeadzone) aimInput = Vector3(0);
   float aimPower = actionButton == e_ButtonFunction_Shot || Aim::Ground() ? GetCharge() : 0.0f; // córners y tiros libres lejanos: cualquier pase o tiro
   Aim::Update(match, CastPlayer(), aimInput, aimPower);
+  // modo efecto (punto de golpe y línea del recorrido): R en el teclado, Back en el mando; se alterna al apretar
+  bool spinKey = hid->GetDeviceType() == e_HIDeviceType_Keyboard ? UserEventManager::GetInstance().GetKeyboardState(SDLK_r) : hid->GetButton(e_ButtonFunction_Select);
+#ifdef __ANDROID__
+  spinKey |= hid->GetButton(e_ButtonFunction_Select); // botón EFECTO de la pantalla
+#endif
+  if (spinKey && !spinViewKey && Aim::For(CastPlayer()) && Aim::FreeKick() && !Aim::Ground()) Aim::ToggleSpinView();
+  spinViewKey = spinKey;
 
 }
 
@@ -615,6 +623,7 @@ void HumanController::Reset() {
   spinUntil_ms = 0;
   spinVar = 52;
   heldSkill = heldSprint = heldSwitch = heldDribble = false;
+  spinViewKey = false;
 
   lastSwitchTime_ms = -10000;
   lastSwitchTimeDuration_ms = 300;

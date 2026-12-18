@@ -17,6 +17,7 @@ void ShowFoulCard(int, int, bool); // menu/ingame/scoreboard.cpp
 #include "mainmenu.hpp"
 #include "playerpreview.hpp"
 #include "../onthepitch/drill.hpp"
+#include "../onthepitch/aim.hpp"
 #include "../onthepitch/goalcard.hpp"
 #include "../onthepitch/team.hpp"
 #include "../onthepitch/ball.hpp"
@@ -47,6 +48,7 @@ extern boost::mutex creadoresShotMutex; // systems/graphics/rendering/opengl_ren
 extern std::string creadoresShotPath;
 
 using namespace blunted;
+extern int forcedCpuShotType; // onthepitch/player/humanoid/humanoid_utils.cpp: orden de prueba "tirocpu"
 void SetScriptCamera(const Vector3 &eye, const Vector3 &look, float fov); // match.cpp: cámara fija para las fotos de los guiones
 
 void SetActiveController(int side, bool keyboard) {
@@ -229,6 +231,7 @@ namespace {
       SetScriptCamera(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]), v[6]);
     }
     else if (cmd == "drill") Drill::Start((Drill::Kind)atoi(arg.c_str()));
+    else if (cmd == "tirocpu") forcedCpuShotType = atoi(arg.c_str()); // tirocpu 2: la CPU tira colocado (humanoid_utils.cpp)
     else if (cmd == "golcarta" && GetGameTask()->GetMatch()) { // golcarta <0|1>: la carta 3D del gol de un jugador de ese equipo, sin esperar un gol
       Match *m = GetGameTask()->GetMatch();
       std::vector<Player*> players;
@@ -281,6 +284,8 @@ void MenuTask::ProcessPhase() {
       int userTeam = -1;
       for (const SideSelection &s : GetControllerSetup()) if (s.side != 0) userTeam = s.side < 0 ? 0 : 1;
       if (m && userTeam >= 0 && !m->GetPause()) mode = m->GetLastTouchTeamID() == 1 - userTeam ? 2 : 1;
+      // botón EFECTO: 8 = tiro libre con aro (se puede prender el modo efecto), 16 = ya prendido
+      if (mode == 1 && Aim::Active() && Aim::FreeKick() && !Aim::Ground()) mode |= Aim::SpinView() ? 24 : 8;
       else if (m && userTeam < 0) mode = 3; // desde el banco: sin controles, los botones de las esquinas suben (abajo están los recuadros)
       GetGameTask()->matchLifetimeMutex.unlock();
       SetTouchPadMode(mode);

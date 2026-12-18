@@ -19,11 +19,16 @@ class Gui2MatchHud : public Gui2View {
     void Put(); // cada cuadro, desde Match::Put
 
   protected:
+    void PutSpin(int team);
+
+  protected:
     Match *match;
     Player *shown[2];
     Gui2Caption *number[2], *name[2];
     Gui2Image *barBack, *barFill, *zoneGood, *zoneOver;
     Gui2Caption *aimHelp, *curveText;
+    Gui2Image *spinBall, *spinDot; // modo efecto: la pelota con el punto donde se le pega
+    int spinShown;                 // -1 sin dibujar; si no, el modo y la posición del punto dibujados (redibujar cuesta)
     Gui2Image *stamina[2][3]; // energía del jugador de cada recuadro: rojo / dorado / verde
     int staminaShown[2];
     float curveShown;

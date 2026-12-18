@@ -259,7 +259,7 @@ ControlsListPage::ControlsListPage(Gui2WindowManager *windowManager, const Gui2P
     { Tr("Picada / vaselina", "Chip shot"), skill + " + " + shot, "LT + X", false },
     { Tr("Rabona", "Rabona"), skill + " + " + sprint + " + " + shot, "LT + RB + X", false },
     { Tr("Tiro potente (" + sw + " y " + sprint + " juntas, media carga o más)", "Power shot (" + sw + " and " + sprint + " together, half charge or more)"), sw + " + " + sprint + " + " + shot, "LB + RB + X", false },
-    { Tr("Tiro colocado (con rosca)", "Finesse shot"), dribble + " + " + shot, "RT + X", false },
+    { Tr("Tiro colocado: rosca, sale por afuera del palo y se cierra (también en tiros libres)", "Finesse shot: curls in from outside the post (free kicks too)"), dribble + " + " + shot, "RT + X", false },
     { Tr("Amague de tiro (mientras carga el tiro)", "Fake shot (while charging)"), shot + Tr(" y después ", " then ") + shortPass, Tr("X y después A", "X then A"), false },
     { Tr("Arrancar con pelota larga", "Knock-on sprint"), dribble + " + " + sprint, "RT + RB", false },
     { Tr("Chilena (quieto y de espaldas al arco, con el centro en el aire)", "Bicycle kick (standing, back to goal, ball in the air)"), shot, "X", false },
