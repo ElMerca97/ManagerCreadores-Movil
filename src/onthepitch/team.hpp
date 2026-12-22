@@ -85,7 +85,7 @@ class Team {
     void Put2D();
     void Hide2D();
 
-    void UpdatePossessionStats();
+    void UpdatePossessionStats(bool stagger = false); // stagger: los lejanos a la pelota, un paso sí y otro no (Match::Process)
     void UpdateSwitch();
 
     Player *GetGoalie();

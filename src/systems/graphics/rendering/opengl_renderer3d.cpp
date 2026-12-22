@@ -309,6 +309,10 @@ struct GLfunctions {
 
       // bind shadow map
       SetUniformInt(currentShader->first, "has_shadow", (int)light.hasShadow);
+      // sin mapa de sombras: sombras de contacto de jugadores y pelota (graphics_system.hpp)
+      int blobs = light.hasShadow ? 0 : std::min(blobShadows.count, 40);
+      SetUniformInt(currentShader->first, "blob_count", blobs);
+      if (blobs > 0) SetUniformFloat3Array(currentShader->first, "blobs", blobs, blobShadows.data);
       if (light.hasShadow) {
         SetTextureUnit(7);
         mapping.glBindTexture(GL_TEXTURE_2D, light.shadowMapTexture->GetResource()->GetID());

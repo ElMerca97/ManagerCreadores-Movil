@@ -180,7 +180,7 @@ BallSpatialInfo Ball::CalculatePrediction() {
 
     float momentumVelo = momentumPredict.GetLength();
     float momentumVeloDragged =
-        momentumVelo - drag * std::pow(momentumVelo, 2.0f) * timeStep;
+        momentumVelo - drag * momentumVelo * momentumVelo * timeStep; // x*x: pow en cada uno de los 300 pasos de la predicción
     if (drag_enabled) momentumPredict = momentumPredict.GetNormalized(0) * momentumVeloDragged;
 
 
@@ -216,7 +216,7 @@ BallSpatialInfo Ball::CalculatePrediction() {
       Vector3 xy = momentumPredict.Get2D();
       float velo = xy.GetLength();
 
-      float newVelo = velo - adaptedFriction * std::pow(velo, 2.0f) * timeStep;
+      float newVelo = velo - adaptedFriction * velo * velo * timeStep;
 
       // linear friction
       newVelo = clamp(newVelo - (linearFriction * grassInfluenceBias * timeStep), 0.0f, 100000.0f);

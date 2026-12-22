@@ -16,6 +16,7 @@
 namespace blunted {
 
   int graphicsQuality = e_Quality_Medium;
+  BlobShadows blobShadows = { 0 };
 
   static const GraphicsPreset presets[e_Quality_Count] = {
     // escala, sombra, muestras, ssao, césped, anisotropía

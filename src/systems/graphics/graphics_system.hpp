@@ -37,6 +37,11 @@ namespace blunted {
   const GraphicsPreset &GetQualityPreset(int quality); // los fijos, para mostrar sus valores
   void LoadGraphicsQuality(const Properties &config); // graphics_quality y, si es personalizada, las claves gfx_*
 
+  // sombras de contacto cuando la luz no tiene mapa de sombras (calidad muy baja): Match::Put carga (x, y, altura) de
+  // jugadores y pelota, lighting.frag las dibuja; leerlas a medio escribir sólo corre una sombra un cuadro
+  struct BlobShadows { int count; float data[40 * 3]; };
+  extern BlobShadows blobShadows;
+
   class Renderer3D;
 
   class GraphicsSystem : public ISystem {

@@ -463,122 +463,60 @@ bool HumanoidBase::NeedsModelUpdate() {
 
 void HumanoidBase::UpdateFullbodyModel(bool updateSrc) {
 
-  int uploadVertices = true;
-  int uploadNormals = true;
-  int uploadTangents = true;
-  int uploadBitangents = true;
 
   boost::intrusive_ptr < Resource<GeometryData> > fullbodyGeometryData = boost::static_pointer_cast<Geometry>(fullbodyNode->GetObject("fullbody"))->GetGeometryData();
   fullbodyGeometryData->resourceMutex.lock();
   std::vector < MaterializedTriangleMesh > &materializedTriangleMeshes = fullbodyGeometryData->GetResource()->GetTriangleMeshesRef();
 
+  // cada hueso como matriz 3x4 (giro + traslación) armada con el mismo Rotate de antes, una vez por cuadro; por vértice se
+  // mezclan las matrices de sus huesos y se aplica una sola: es la misma cuenta (lineal) que girar el vértice, la normal,
+  // la tangente y la bitangente con cada hueso y sumar, con menos de la mitad de operaciones
+  static thread_local std::vector<float> jm;
+  jm.resize(joints.size() * 12);
+  for (unsigned int j = 0; j < joints.size(); j++) {
+    float *m = &jm[j * 12];
+    Vector3 ax(1, 0, 0), ay(0, 1, 0), az(0, 0, 1);
+    ax.Rotate(joints[j].orientation); ay.Rotate(joints[j].orientation); az.Rotate(joints[j].orientation);
+    Vector3 o = joints[j].origPos * zMultiplier, ro = o;
+    ro.Rotate(joints[j].orientation);
+    Vector3 t = joints[j].position * zMultiplier - ro;
+    for (int k = 0; k < 3; k++) { m[k] = ax.coords[k]; m[3 + k] = ay.coords[k]; m[6 + k] = az.coords[k]; m[9 + k] = t.coords[k]; }
+  }
+
   for (unsigned int subgeom = 0; subgeom < fullbodySubgeomCount; subgeom++) {
 
     FloatArray &uniqueMesh = uniqueFullbodyMesh.at(subgeom);
-
+    float *dst = &materializedTriangleMeshes[subgeom].vertices[0];
     const std::vector<WeightedVertex> &weightedVertices = weightedVerticesVec.at(subgeom);
-
     int uniqueVertexCount = weightedVertices.size();
-
-    int uniqueElementOffset = uniqueMesh.size / GetTriangleMeshElementCount();
-
-    Vector3 origVertex;
-    Vector3 origNormal;
-    Vector3 origTangent;
-    Vector3 origBitangent;
-    Vector3 resultVertex;
-    Vector3 resultNormal;
-    Vector3 resultTangent;
-    Vector3 resultBitangent;
-    Vector3 adaptedVertex;
-    Vector3 adaptedNormal;
-    Vector3 adaptedTangent;
-    Vector3 adaptedBitangent;
+    int off = uniqueMesh.size / GetTriangleMeshElementCount();
+    const int attr[4] = { 0, off, off * 3, off * 4 }; // posición, normal, tangente, bitangente
 
     for (int v = 0; v < uniqueVertexCount; v++) {
-      if (uploadVertices)   memcpy(origVertex.coords,    &uniqueMesh.data[weightedVertices[v].vertexID * 3],                           3 * sizeof(float)); // was: uniqueFullbodyMeshSrc
-      if (uploadNormals)    memcpy(origNormal.coords,    &uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset],     3 * sizeof(float));
-      if (uploadTangents)   memcpy(origTangent.coords,   &uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 3], 3 * sizeof(float));
-      if (uploadBitangents) memcpy(origBitangent.coords, &uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 4], 3 * sizeof(float));
-
-      if (weightedVertices[v].bones.size() == 1) {
-
-        if (uploadVertices) {
-          resultVertex = origVertex;
-          resultVertex -= joints[weightedVertices[v].bones[0].jointID].origPos * zMultiplier;
-          resultVertex.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
-          resultVertex += joints[weightedVertices[v].bones[0].jointID].position * zMultiplier;
+      const WeightedVertex &wv = weightedVertices[v];
+      float blended[12];
+      const float *m;
+      bool multi = wv.bones.size() != 1;
+      if (!multi) m = &jm[wv.bones[0].jointID * 12];
+      else {
+        for (int k = 0; k < 12; k++) blended[k] = 0;
+        for (unsigned int b = 0; b < wv.bones.size(); b++) {
+          const float *bm = &jm[wv.bones[b].jointID * 12];
+          float w = wv.bones[b].weight;
+          for (int k = 0; k < 12; k++) blended[k] += bm[k] * w;
         }
-
-        if (uploadNormals) {
-          resultNormal = origNormal;
-          resultNormal.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
-        }
-
-        if (uploadTangents) {
-          resultTangent = origTangent;
-          resultTangent.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
-        }
-
-        if (uploadBitangents) {
-          resultBitangent = origBitangent;
-          resultBitangent.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
-        }
-
-      } else {
-
-        if (uploadVertices)   resultVertex.Set(0);
-        if (uploadNormals)    resultNormal.Set(0);
-        if (uploadTangents)   resultTangent.Set(0);
-        if (uploadBitangents) resultBitangent.Set(0);
-
-        for (unsigned int b = 0; b < weightedVertices[v].bones.size(); b++) {
-
-          if (uploadVertices) {
-            adaptedVertex = origVertex;
-            adaptedVertex -= joints[weightedVertices[v].bones[b].jointID].origPos * zMultiplier;
-            adaptedVertex.Rotate(joints[weightedVertices[v].bones[b].jointID].orientation);
-            adaptedVertex += joints[weightedVertices[v].bones[b].jointID].position * zMultiplier;
-            resultVertex += adaptedVertex * weightedVertices[v].bones[b].weight;
-          }
-
-          if (uploadNormals) {
-            adaptedNormal = origNormal;
-            adaptedNormal.Rotate(joints[weightedVertices[v].bones[b].jointID].orientation);
-            resultNormal += adaptedNormal * weightedVertices[v].bones[b].weight;
-          }
-
-          if (uploadTangents) {
-            adaptedTangent = origTangent;
-            adaptedTangent.Rotate(joints[weightedVertices[v].bones[b].jointID].orientation);
-            resultTangent += adaptedTangent * weightedVertices[v].bones[b].weight;
-          }
-
-          if (uploadBitangents) {
-            adaptedBitangent = origBitangent;
-            adaptedBitangent.Rotate(joints[weightedVertices[v].bones[b].jointID].orientation);
-            resultBitangent += adaptedBitangent * weightedVertices[v].bones[b].weight;
-          }
-
-        }
-
-        if (uploadNormals)    resultNormal.FastNormalize();
-        if (uploadTangents)   resultTangent.FastNormalize();
-        if (uploadBitangents) resultBitangent.FastNormalize();
-
+        m = blended;
       }
-
-      if (updateSrc) {
-        if (uploadVertices)   memcpy(&uniqueMesh.data[weightedVertices[v].vertexID * 3],                           resultVertex.coords,    3 * sizeof(float));
-        if (uploadNormals)    memcpy(&uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset],     resultNormal.coords,    3 * sizeof(float));
-        if (uploadTangents)   memcpy(&uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 3], resultTangent.coords,   3 * sizeof(float));
-        if (uploadBitangents) memcpy(&uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 4], resultBitangent.coords, 3 * sizeof(float));
+      int base = wv.vertexID * 3;
+      for (int a = 0; a < 4; a++) {
+        const float *src = &uniqueMesh.data[base + attr[a]];
+        float x = src[0], y = src[1], z = src[2];
+        Vector3 r(m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z);
+        if (a == 0) r += Vector3(m[9], m[10], m[11]);
+        else if (multi) r.FastNormalize();
+        if (updateSrc) memcpy(&uniqueMesh.data[base + attr[a]], r.coords, 3 * sizeof(float));
+        memcpy(&dst[base + attr[a]], r.coords, 3 * sizeof(float));
       }
-
-      if (uploadVertices)   memcpy(&materializedTriangleMeshes[subgeom].vertices[weightedVertices[v].vertexID * 3],                           resultVertex.coords,    3 * sizeof(float));
-      if (uploadNormals)    memcpy(&materializedTriangleMeshes[subgeom].vertices[weightedVertices[v].vertexID * 3 + uniqueElementOffset],     resultNormal.coords,    3 * sizeof(float));
-      if (uploadTangents)   memcpy(&materializedTriangleMeshes[subgeom].vertices[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 3], resultTangent.coords,   3 * sizeof(float));
-      if (uploadBitangents) memcpy(&materializedTriangleMeshes[subgeom].vertices[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 4], resultBitangent.coords, 3 * sizeof(float));
     }
 
   } // subgeom

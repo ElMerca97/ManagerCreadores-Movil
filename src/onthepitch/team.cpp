@@ -593,11 +593,15 @@ void Team::Hide2D() {
   }
 }
 
-void Team::UpdatePossessionStats() {
+void Team::UpdatePossessionStats(bool stagger) {
+  // con stagger, quien está a más de 1,5 s de la pelota se recalcula un paso sí y otro no (alternados): queda a lo sumo
+  // 10 ms atrasado y para él no cambia ninguna decisión; era la parte más cara de la simulación
+  int parity = (match->GetActualTime_ms() / 10) & 1;
   for (unsigned int i = 0; i < players.size(); i++) {
-    if (players.at(i)->IsActive()) {
-      players.at(i)->UpdatePossessionStats();
-    }
+    Player *p = players.at(i);
+    if (!p->IsActive()) continue;
+    if (stagger && p->GetTimeNeededToGetToBall_ms() > 1500 && !p->HasPossession() && match->GetBallRetainer() != p && (int)((p->GetID() + parity) & 1)) continue;
+    p->UpdatePossessionStats();
   }
 
 

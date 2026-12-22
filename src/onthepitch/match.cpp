@@ -8,6 +8,7 @@
 #include "../main.hpp"
 
 #include "proceduralpitch.hpp"
+#include "systems/graphics/graphics_system.hpp" // blobShadows
 
 #include "scene/objectfactory.hpp"
 #include "utils/splitgeometry.hpp"
@@ -1248,8 +1249,8 @@ void Match::Process() {
     teams[1]->Process();
     officials->Process();
 
-    teams[0]->UpdatePossessionStats();
-    teams[1]->UpdatePossessionStats();
+    teams[0]->UpdatePossessionStats(true);
+    teams[1]->UpdatePossessionStats(true);
     CalculateBestPossessionTeamID();
 
     if (GetBallRetainer() == 0) {
@@ -1654,6 +1655,20 @@ void Match::Put() {
     teams[0]->Put();
     teams[1]->Put();
     officials->Put();
+
+    { // sombras de contacto (sólo se usan sin mapa de sombras): posición dibujada de cada jugador y de la pelota
+      int n = 0;
+      std::vector<PlayerBase*> all;
+      for (int t = 0; t < 2; t++) { std::vector<Player*> ps; teams[t]->GetActivePlayers(ps); all.insert(all.end(), ps.begin(), ps.end()); }
+      officials->GetPlayers(all);
+      for (unsigned int i = 0; i < all.size() && n < 39; i++) {
+        Vector3 p = all[i]->GetHumanoidNode()->GetDerivedPosition();
+        float *d = &blunted::blobShadows.data[n++ * 3]; d[0] = p.coords[0]; d[1] = p.coords[1]; d[2] = 1.8f;
+      }
+      Vector3 b = ball->GetBallGeom()->GetDerivedPosition();
+      float *d = &blunted::blobShadows.data[n++ * 3]; d[0] = b.coords[0]; d[1] = b.coords[1]; d[2] = -std::max(b.coords[2] - 0.11f, 0.0f); // negativa = pelota (altura sobre el césped)
+      blunted::blobShadows.count = n;
+    }
 
   } else { // pause
     ProcessReplayMessages();

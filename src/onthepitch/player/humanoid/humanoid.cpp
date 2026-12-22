@@ -92,8 +92,16 @@ bool _PassFiddlingEnabled() {
 
 void Humanoid::Process() {
 
-  _cache_AgilityFactor = GetConfiguration()->GetReal("gameplay_agilityfactor", _default_AgilityFactor);
-  _cache_AccelerationFactor = GetConfiguration()->GetReal("gameplay_accelerationfactor", _default_AccelerationFactor);
+  // la configuración se lee cada medio segundo de partido, no 2 búsquedas de texto por jugador en cada paso
+  static unsigned long configBucket = ~0ul;
+  static float agility = _default_AgilityFactor, acceleration = _default_AccelerationFactor;
+  if (match->GetActualTime_ms() / 500 != configBucket) {
+    configBucket = match->GetActualTime_ms() / 500;
+    agility = GetConfiguration()->GetReal("gameplay_agilityfactor", _default_AgilityFactor);
+    acceleration = GetConfiguration()->GetReal("gameplay_accelerationfactor", _default_AccelerationFactor);
+  }
+  _cache_AgilityFactor = agility;
+  _cache_AccelerationFactor = acceleration;
 
   // this might be the solution to long-term inbalance
   decayingPositionOffset *= 0.95f;

@@ -61,6 +61,8 @@ namespace blunted {
       std::map<SDL_Keycode, TimedKeyPress> prevKeyState;
       bool prevButtonState[_JOYSTICK_MAX][_JOYSTICK_MAXBUTTONS];
       bool prevAxisState[_JOYSTICK_MAX][_JOYSTICK_MAXAXES];
+      int stickDir[_JOYSTICK_MAX][2] = {};             // la palanca en los menús, como cruceta (guitask.cpp)
+      unsigned long stickRepeat[_JOYSTICK_MAX] = {};
 
       int joyButtonActivate = 0;
       int joyButtonEscape = 0;

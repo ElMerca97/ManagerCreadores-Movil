@@ -22,6 +22,8 @@ uniform float contextY;
 //uniform vec2 cameraClip;
 
 uniform bool has_shadow;
+uniform int blob_count;  // sombras de contacto sin mapa de sombras: (x, y, altura); altura > 1 = persona, si no la pelota
+uniform vec3 blobs[40]; // z: altura de la persona (> 0) o -altura de la pelota sobre el césped
 uniform int shadow_samples; // 9 = suave, 1 = calidad baja
 
 uniform vec3 cameraPosition;
@@ -145,6 +147,27 @@ void main(void) {
     //shaded += 0.5;
     shaded *= 0.75;
     shaded += 0.25;
+  } else if (blob_count > 0 && worldPosition.z < 0.35) {
+    // sombra de cada jugador: una cápsula en el piso desde los pies hacia el lado contrario a la luz, tan larga como la
+    // sombra de 1,8 m de alto con esta luz; la de la pelota es un punto corrido según su altura. Bordes suaves.
+    vec2 L = lightPosition.xy - worldPosition.xy;
+    vec2 away = -L / max(lightPosition.z - worldPosition.z, 1.0);
+    float occl = 0.0;
+    for (int i = 0; i < blob_count; i++) {
+      vec2 d = worldPosition.xy - blobs[i].xy;
+      float h = abs(blobs[i].z);
+      bool person = blobs[i].z > 0.0;
+      if (!person && h > 12.0) continue; // pelota muy alta: no se ve su sombra
+      if (person && dot(d, d) > 16.0) continue;
+      vec2 a = person ? vec2(0.0) : away * h;
+      vec2 seg = person ? away * h * 0.9 : vec2(0.0);
+      float t = person ? clamp(dot(d - a, seg) / max(dot(seg, seg), 0.0001), 0.0, 1.0) : 0.0;
+      float r = person ? mix(0.32, 0.16, t) : 0.12 + h * 0.03;
+      float dist = length(d - a - seg * t);
+      float o = (1.0 - smoothstep(r * 0.35, r, dist)) * (person ? mix(1.0, 0.55, t) : 0.9 - h * 0.06);
+      occl = max(occl, o);
+    }
+    shaded = 1.0 - occl * 0.7;
   }
 
   vec3 fragColor = (base.rgb * lighted + specular) * shaded;

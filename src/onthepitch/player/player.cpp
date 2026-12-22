@@ -214,13 +214,23 @@ void Player::UpdatePossessionStats(bool onInterval) {
 
       if (timeNeeded <= ms) {
 
-        // refinement round!
+        // refinement round! antes recorría de a 10 ms desde el paso grueso anterior (hasta 50 pruebas, cada una con
+        // su simulación de 70 pasos, para los 22 jugadores en cada paso): ahora busca el borde a la mitad, ~6 pruebas
         if (!refine) {
 
-          ms = previous_ms;
-          timeStep_ms = 10;
-          refine = true;
-          //if (GetDebug()) printf("refining..\n");
+          unsigned int lo = previous_ms, hi = ms;
+          while (hi - lo > 10) {
+            unsigned int mid = lo + ((hi - lo) / 20) * 10;
+            bool reach = false;
+            if (match->GetBall()->Predict(mid).coords[2] < 1.5f) {
+              TimeNeeded r = AI_GetTimeNeededForDistance_ms(GetPosition(), GetMovement(), match->GetBall()->Predict(mid).Get2D(), GetMaxVelocity(), precise, mid, false);
+              if (r.optimistic_ms <= mid && mid < timeNeededToGetToBall_optimistic_ms) timeNeededToGetToBall_optimistic_ms = mid;
+              reach = r.usual_ms <= mid;
+            }
+            if (reach) hi = mid; else lo = mid;
+          }
+          timeNeededToGetToBall_ms = hi;
+          break;
 
         // found!
         } else {

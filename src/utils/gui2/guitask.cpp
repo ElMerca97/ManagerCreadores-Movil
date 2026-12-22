@@ -18,6 +18,7 @@
 #include "guitask.hpp"
 
 #include "managers/usereventmanager.hpp"
+#include "managers/environmentmanager.hpp"
 #include "widgets/button.hpp"
 #include "widgets/editline.hpp"
 #include "base/log.hpp"
@@ -216,8 +217,20 @@ namespace blunted {
         // needs windowing event?
         Vector3 stick1Direction = Vector3(axes[0], axes[1], 0);
         bool menuPad = j == GetActiveJoystickID() || GetActiveJoystickID() == -2; // -2: cualquier mando (en el partido, el del jugador 1 o el 2)
-        if (menuPad && stick1Direction.GetLength() != 0) {
-          wEvent->SetDirection(stick1Direction);
+        // la palanca se maneja como una cruceta: un paso al inclinarla bien en su eje dominante y, si se mantiene, se
+        // repite a los 400 ms y después cada 170 (antes saltaba varias opciones y las diagonales movían en dos ejes)
+        int dx = 0, dy = 0;
+        float ax = stick1Direction.coords[0], ay = stick1Direction.coords[1];
+        float keep = (stickDir[j][0] || stickDir[j][1]) ? 0.4f : 0.6f; // histéresis: no titila cerca del umbral
+        if (std::max(fabs(ax), fabs(ay)) > keep) { if (fabs(ax) >= fabs(ay)) dx = ax > 0 ? 1 : -1; else dy = ay > 0 ? 1 : -1; }
+        unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
+        bool fire = false;
+        if (dx != stickDir[j][0] || dy != stickDir[j][1]) {
+          stickDir[j][0] = dx; stickDir[j][1] = dy;
+          if (dx || dy) { fire = true; stickRepeat[j] = now + 400; }
+        } else if ((dx || dy) && now >= stickRepeat[j]) { fire = true; stickRepeat[j] = now + 170; }
+        if (menuPad && fire) {
+          wEvent->SetDirection(Vector3(dx, dy, 0));
           needsWindowingEvent = true;
         }
 
