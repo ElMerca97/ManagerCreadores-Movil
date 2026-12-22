@@ -23,7 +23,9 @@ static const int durationMinutes[6] = { 5, 8, 10, 12, 15, 20 };
 // estadios: carpeta en media/objects/stadiums (match.cpp la carga) y nombre en el menú. El Faro es de Maldonado
 // Creadores; La Estación y La Torre no son de nadie (cada hinchada tiene su fondo: onthepitch/hinchada.cpp)
 // "test": el estadio original del juego, hecho para F11 (en F8 se achica); los otros en F11 se agrandan (match.cpp)
-static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La Estación" }, { "torre", "La Torre" }, { "test", "Estadio Mundial" } };
+static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La Estación" }, { "torre", "La Torre" }, { "centenario", "Estadio Centenario" },
+  { "campeonsiglo", "Campeón del Siglo" }, { "parquecentral", "Gran Parque Central" }, { "maracana", "Maracaná" }, { "wembley", "Wembley" },
+  { "sansiro", "San Siro" }, { "munich", "Arena de Múnich" }, { "azteca", "Estadio Azteca" }, { "test", "Estadio Mundial" } };
 static const int stadiumCount = sizeof(stadiums) / sizeof(stadiums[0]);
 
 // como la previa del FIFA: los dos escudos arriba y las opciones con su valor en palabras

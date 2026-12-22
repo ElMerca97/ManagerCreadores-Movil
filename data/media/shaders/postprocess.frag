@@ -11,9 +11,6 @@ uniform float contextHeight;
 uniform float contextX;
 uniform float contextY;
 
-uniform vec2 cameraClip;
-
-uniform float fogScale;
 uniform float night; // 1 = partido de noche (cinemática): cielo oscuro y destellos en forma de estrella sobre los focos
 uniform float natural; // 1 = video con imagen natural: poco contraste extra, sin tinte, viñeta y halo mínimos
 uniform int ssaoOn;     // 0 = calidad sin SSAO: su blur no hace falta

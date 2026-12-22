@@ -29,6 +29,11 @@ namespace blunted {
     ball->LoadImage("media/menu/radar/ball.png");
     ball->Show();
 
+    // los puntitos se crean una sola vez, acá (hilo del menú): recrearlos en Put (hilo del partido) cambiaba el árbol de la
+    // interfaz mientras el menú lo recorría, y el juego se cerraba al empezar el partido o con una expulsión
+    ReloadAvatars(0, 11);
+    ReloadAvatars(1, 11);
+
     this->Show();
   }
 
@@ -90,8 +95,10 @@ namespace blunted {
     std::vector<Player*> team2players;
     match->GetActiveTeamPlayers(1, team2players);
 
-    if (team1players.size() != team1avatars.size()) ReloadAvatars(0, team1players.size());
-    if (team2players.size() != team2avatars.size()) ReloadAvatars(1, team2players.size());
+    if (team1players.size() > team1avatars.size()) team1players.resize(team1avatars.size());
+    if (team2players.size() > team2avatars.size()) team2players.resize(team2avatars.size());
+    for (unsigned int i = 0; i < team1avatars.size(); i++) if (i < team1players.size()) team1avatars[i]->Show(); else team1avatars[i]->Hide();
+    for (unsigned int i = 0; i < team2avatars.size(); i++) if (i < team2players.size()) team2avatars[i]->Show(); else team2avatars[i]->Hide();
     ball->SetZPriority(1); // ball on top
 
     for (unsigned int i = 0; i < team1players.size(); i++) {

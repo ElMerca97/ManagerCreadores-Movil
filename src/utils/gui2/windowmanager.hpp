@@ -7,6 +7,8 @@
 
 #include "defines.hpp"
 
+#include <mutex>
+
 #include "scene/scene2d/scene2d.hpp"
 
 #include "scene/objects/image2d.hpp"
@@ -78,6 +80,7 @@ namespace blunted {
       Gui2View *focus;
 
       std::vector<Gui2View*> pendingDelete;
+      std::mutex pendingMutex;
 
       unsigned long timeStep_ms;
 

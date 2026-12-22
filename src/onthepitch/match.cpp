@@ -613,7 +613,6 @@ void Match::RandomizeAdboards(boost::intrusive_ptr<Node> stadiumNode) {
   DirectoryParser parser;
   std::vector<std::string> files;
   if (boost::filesystem::exists("media/textures/adboards_creadores")) parser.Parse("media/textures/adboards_creadores", "png", files, false); // sponsors de Maldonado Creadores
-  if (files.empty()) parser.Parse("media/textures/adboards", "png", files, false);
 
   std::vector < boost::intrusive_ptr < Resource<Surface> > > adboardSurfaces;
   for (unsigned int i = 0; i < files.size(); i++) {

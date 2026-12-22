@@ -123,11 +123,12 @@ namespace blunted {
   }
 
   void Gui2WindowManager::Process() {
-    for (int i = 0; i < (signed int)pendingDelete.size(); i++) {
-      pendingDelete.at(i)->Exit();
-      delete pendingDelete.at(i);
+    std::vector<Gui2View*> toDelete;
+    { std::lock_guard<std::mutex> lock(pendingMutex); toDelete.swap(pendingDelete); }
+    for (Gui2View *view : toDelete) {
+      view->Exit();
+      delete view;
     }
-    pendingDelete.clear();
 
     root->Process();
   }
@@ -235,6 +236,7 @@ namespace blunted {
   }
 
   void Gui2WindowManager::MarkForDeletion(Gui2View *view) {
+    std::lock_guard<std::mutex> lock(pendingMutex); // lo llama el hilo del partido (expulsiones) mientras el menú vacía la lista
     pendingDelete.push_back(view);
   }
 

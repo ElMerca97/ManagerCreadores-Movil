@@ -20,7 +20,7 @@ namespace blunted {
       Gui2Radar(Gui2WindowManager *windowManager, const std::string &name, float x_percent, float y_percent, float width_percent, float height_percent, Match *match, const Vector3 &color1_1, const Vector3 &color1_2, const Vector3 &color2_1, const Vector3 &color2_2);
       virtual ~Gui2Radar();
 
-      void ReloadAvatars(int teamID, unsigned int playerCount);
+      void ReloadAvatars(int teamID, unsigned int playerCount); // solo en el constructor
       float DotW() const;
 
       virtual void Process();
