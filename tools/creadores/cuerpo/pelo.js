@@ -1,7 +1,8 @@
 // Peinados y barbas a medida de la cabeza del jugador (cabeza_q.js), con las cejas, que así toman el color del pelo. Cada peinado es una cáscara sobre el cráneo que arranca
 // en una línea de pelo suave (frente, entradas, patillas, arriba de la oreja y nuca) y se afina hasta casi cero en el
 // borde, así no se ve el canto; algunos suman piezas (rodete, colita, melena). Las barbas son cáscaras sobre la cara que
-// dejan libres los labios. Salen como hairstyles/<peinado>[+<barba>].ase (lo que entiende el editor) en data/ y out/.
+// dejan libres los labios. Salen como hairstyles/<peinado>.ase y hairstyles/barbas/<barba>.ase en data/ y out/; el juego
+// junta "<peinado>+<barba>" (lo que guarda el editor) al cargar (Cara::HairStyle), así no hay un archivo por combinación.
 // Uso: node tools/creadores/cuerpo/pelo.js
 const fs = require("fs");
 const path = require("path");
@@ -238,18 +239,19 @@ function build(dirs, only) {
   const all = [["bald", null], ...styles];
   for (const [key, st] of all) {
     const parts = st ? st.parts() : [];
-    for (const b of ["", ...Object.keys(BEARDS)]) {
-      const meshes = [...parts, ...(b ? [beardMeshes[b]] : []), browMesh];
-      const text = parts.length || b ? file(meshes, key + (b ? "_" + b : "")) : BALD + "\n" + browObject + "\n"; // pelado: el objeto de GF más las cejas
-      for (const d of dirs) fs.writeFileSync(path.join(d, `${key}${b ? "+" + b : ""}.ase`), text);
-    }
+    const text = parts.length ? file([...parts, browMesh], key) : BALD + "\n" + browObject + "\n"; // pelado: el objeto de GF más las cejas
+    for (const d of dirs) fs.writeFileSync(path.join(d, key + ".ase"), text);
+  }
+  if (!only) for (const [b, m] of Object.entries(beardMeshes)) for (const d of dirs) {
+    fs.mkdirSync(path.join(d, "barbas"), { recursive: true });
+    fs.writeFileSync(path.join(d, "barbas", b + ".ase"), file([m], "barba_" + b));
   }
 }
 
 if (require.main === module) {
   const dirs = ["data", "out"].map((d) => path.join(E.ROOT, d, "media", "objects", "players", "hairstyles"));
-  // las barbas viejas (beards.js) quedan reemplazadas; se borran las que ya no existen
-  for (const d of dirs) for (const f of fs.readdirSync(d)) if (/\+/.test(f) && !Object.keys(BEARDS).some((b) => f.endsWith("+" + b + ".ase"))) fs.unlinkSync(path.join(d, f));
+  // los archivos viejos de peinado+barba ya no hacen falta: el juego los junta al cargar
+  for (const d of dirs) for (const f of fs.readdirSync(d)) if (/\+/.test(f)) fs.unlinkSync(path.join(d, f));
   build(dirs);
   console.log("ok", Object.keys(STYLES).length, "peinados x", Object.keys(BEARDS).length + 1, "barbas");
 }

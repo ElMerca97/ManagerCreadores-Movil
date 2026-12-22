@@ -50,10 +50,12 @@ function exportPose(out, opts = {}) {
     if (!o.uv.length) obj += "vt 0 0\n";
   }
   const hairName = opts.hair || "short01";
-  const hairFile = path.join(opts.hairdir || path.join(PLAYERS, "hairstyles"), hairName + ".ase");
-  if (hairName !== "bald" && fs.existsSync(hairFile)) {
+  // "<peinado>+<barba>": peinado y barbas/<barba>.ase por separado (pelo.js), como los junta el juego
+  const hairDir = opts.hairdir || path.join(PLAYERS, "hairstyles"), [style, beardName] = hairName.split("+");
+  const hairFiles = [path.join(hairDir, style + ".ase"), ...(beardName ? [path.join(hairDir, "barbas", beardName + ".ase")] : [])].filter((f) => fs.existsSync(f));
+  if (hairName !== "bald" && hairFiles.length) {
     addMat("hair", HAIR[opts.haircolor || "black"] || HAIR.black);
-    for (const o of ase.read(hairFile).objects) {
+    for (const o of hairFiles.flatMap((f) => ase.read(f).objects)) {
       obj += `o hair_${o.name}\nusemtl hair\n`;
       o.v.forEach((p) => { const q = E.qrot(pose.R[2], p); obj += `v ${q.map((x, k) => (x + pose.P[2][k]).toFixed(5)).join(" ")}\n`; });
       obj += "vt 0 0\n";

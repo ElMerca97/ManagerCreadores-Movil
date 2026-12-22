@@ -10,6 +10,7 @@
 
 #include "managers/resourcemanagerpool.hpp"
 #include "scene/resources/surface.hpp"
+#include "scene/resources/geometrydata.hpp"
 
 namespace Cara {
 
@@ -32,6 +33,11 @@ namespace Cara {
   };
   const Scan *FindScan(const std::string &first, const std::string &last); // 0 si el jugador no tiene
   void ShapeScan(float *positions, int count, const Scan &scan); // la submalla de la cabeza ("qhead.png")
+
+  // peinado tal como lo guarda el editor: "<peinado>" o "<peinado>+<barba>". La combinación se arma una vez juntando
+  // hairstyles/<peinado>.ase y hairstyles/barbas/<barba>.ase (tools/creadores/cuerpo/pelo.js) y queda registrada con el
+  // nombre de siempre, hairstyles/<peinado>+<barba>.ase, así el resto del código la busca igual que antes
+  boost::intrusive_ptr< blunted::Resource<blunted::GeometryData> > HairStyle(const std::string &style);
 
 }
 

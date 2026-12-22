@@ -163,7 +163,7 @@ HumanoidBase::HumanoidBase(PlayerBase *player, Match *match, boost::intrusive_pt
 
   // hairstyle
 
-  boost::intrusive_ptr < Resource<GeometryData> > geometry = ResourceManagerPool::GetInstance().GetManager<GeometryData>(e_ResourceType_GeometryData)->Fetch("media/objects/players/hairstyles/" + player->GetPlayerData()->GetHairStyle() + ".ase", true, true);
+  boost::intrusive_ptr < Resource<GeometryData> > geometry = Cara::HairStyle(player->GetPlayerData()->GetHairStyle()); // con barba: peinado y barba juntados al cargar
   hairStyle = static_pointer_cast<Geometry>(ObjectFactory::GetInstance().CreateObject("hairstyle", e_ObjectType_Geometry));
 
   scene3D->CreateSystemObjects(hairStyle);

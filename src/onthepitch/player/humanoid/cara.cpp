@@ -13,6 +13,8 @@
 #include "base/sdl_surface.hpp"
 #include "base/utils.hpp"
 
+#include <boost/filesystem.hpp>
+
 using namespace blunted;
 
 namespace Cara {
@@ -285,6 +287,28 @@ namespace Cara {
       for (int k = 0; k < 3; k++) h[k] += scan.to[best * 3 + k] - scan.from[best * 3 + k];
       ToModel(h, p + i * 3);
     }
+  }
+
+
+  boost::intrusive_ptr< Resource<GeometryData> > HairStyle(const std::string &style) {
+    boost::shared_ptr< ResourceManager<GeometryData> > manager = ResourceManagerPool::GetInstance().GetManager<GeometryData>(e_ResourceType_GeometryData);
+    const std::string dir = "media/objects/players/hairstyles/", file = dir + style + ".ase";
+    size_t plus = style.find('+');
+    if (plus == std::string::npos || boost::filesystem::exists(file)) return manager->Fetch(file, true, true);
+    static std::mutex mutex; // dos hilos armando la misma combinación
+    std::lock_guard<std::mutex> lock(mutex);
+    bool alreadyThere = false;
+    // sin cargar: si no estaba, queda registrada vacía con la clave de siempre y se llena acá
+    boost::intrusive_ptr< Resource<GeometryData> > combo = manager->Fetch(file, false, alreadyThere, true);
+    if (alreadyThere) return combo;
+    GeometryData *target = combo->GetResource();
+    for (const std::string &part : { dir + style.substr(0, plus) + ".ase", dir + "barbas/" + style.substr(plus + 1) + ".ase" }) {
+      GeometryData copy(*manager->Fetch(part, true, true)->GetResource()); // copia profunda: los vértices pasan a la combinación
+      for (const MaterializedTriangleMesh &mesh : copy.GetTriangleMeshesRef()) target->GetTriangleMeshesRef().push_back(mesh);
+      copy.GetTriangleMeshesRef().clear(); // que el destructor de la copia no los borre
+    }
+    target->InvalidateAABB();
+    return combo;
   }
 
 }

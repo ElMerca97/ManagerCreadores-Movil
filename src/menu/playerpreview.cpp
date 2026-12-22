@@ -192,6 +192,7 @@ namespace PlayerPreview {
       Hair &h = hairs[look.hairstyle];
       if (!h.object) {
         // copia propia: el original lo comparten los jugadores del partido
+        Cara::HairStyle(look.hairstyle); // con barba, la combinación tiene que existir antes de copiarla
         boost::intrusive_ptr< Resource<GeometryData> > data = ResourceManagerPool::GetInstance().GetManager<GeometryData>(e_ResourceType_GeometryData)->FetchCopy("media/objects/players/hairstyles/" + look.hairstyle + ".ase", "preview_hair_" + look.hairstyle + "_" + int_to_str(++serial));
         data->resourceMutex.lock();
         for (MaterializedTriangleMesh &mesh : data->GetResource()->GetTriangleMeshesRef()) h.raw.push_back(std::vector<float>(mesh.vertices, mesh.vertices + mesh.verticesDataSize / GetTriangleMeshElementCount()));
