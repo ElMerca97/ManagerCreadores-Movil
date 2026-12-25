@@ -10,6 +10,7 @@
 #include "../onthepitch/cinematic.hpp"
 #include "uistyle.hpp"
 #include "startmatch/loadingmatch.hpp"
+#include "startmatch/matchoptions.hpp"
 
 #include <algorithm>
 #include <sstream>
@@ -104,7 +105,7 @@ CareerNewPage::CareerNewPage(Gui2WindowManager *windowManager, const Gui2PageDat
   Background(windowManager, this, m ? 15 : 25, m ? 5 : 18, m ? 70 : 50, m ? 90 : 62);
   Text(windowManager, this, "career_new_title", 28 - (m ? 10 : 0), m ? 8 : 20, 44, m ? 5 : 4, m ? Tr("Elegí tu club (tocá los costados)", "Choose your club (tap the sides)") : Tr("Elegí tu club (izquierda / derecha)", "Choose your club (left / right)"));
   selector = new Gui2IconSelector(windowManager, "career_new_selector", 0, 0, m ? 64 : 44, m ? 46 : 26, "Club");
-  DatabaseResult *r = GetDB()->Query("select id, name, logo_url from teams order by name");
+  DatabaseResult *r = GetDB()->Query("select id, name, logo_url from teams where league_id <> 4 order by name");
   for (auto &row : r->data) selector->AddEntry(row[0], row[1], "databases/default/" + row[2]);
   delete r;
   Gui2Button *start = new Gui2Button(windowManager, "career_new_start", 0, 0, m ? 64 : 44, m ? 13 : 4, Tr("Empezar con este club", "Start with this club"));
@@ -127,8 +128,62 @@ CareerNewPage::CareerNewPage(Gui2WindowManager *windowManager, const Gui2PageDat
   this->Show();
 }
 
+namespace {
+  int Line(const std::string &role) {
+    if (role == "GK") return 0;
+    if (role == "CB" || role == "LB" || role == "RB") return 1;
+    if (role == "CF") return 3;
+    return 2;
+  }
+  std::string SlotRole(int formation, int slot) { return slot == 0 ? "GK" : Career::FormationRole(formation, slot - 1, Career::IsF11()); }
+  std::vector<int> BestLineup(const std::vector<Career::SquadPlayer> &squad, const std::vector<int> &overall, int formation, size_t starters) {
+    std::vector<int> slotOf(starters, -1), order(squad.size());
+    std::vector<bool> used(squad.size(), false);
+    for (size_t i = 0; i < order.size(); i++) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return overall[a] > overall[b]; });
+    for (int pass = 0; pass < 4; pass++) {
+      for (int i : order) {
+        if (used[i]) continue;
+        for (size_t s = 0; s < starters; s++) {
+          if (slotOf[s] >= 0) continue;
+          std::string role = SlotRole(formation, s);
+          bool ok = pass == 0 ? squad[i].role == role : pass == 1 ? Line(squad[i].role) == Line(role)
+                  : pass == 2 ? (Line(squad[i].role) == 0) == (Line(role) == 0) : true;
+          if (ok) { slotOf[s] = i; used[i] = true; break; }
+        }
+      }
+    }
+    return slotOf;
+  }
+}
+
+// ordena el plantel para que el que va en cada puesto quede en ese lugar (los demás, al banco en el orden que estaban)
+static void ApplyLineup(std::vector<Career::SquadPlayer> &squad, const std::vector<int> &slotOf) {
+  std::vector<int> target;
+  for (int i : slotOf) if (i >= 0) target.push_back(squad[i].id);
+  for (const Career::SquadPlayer &p : squad) if (std::find(target.begin(), target.end(), p.id) == target.end()) target.push_back(p.id);
+  for (size_t i = 0; i < target.size() && i < squad.size(); i++) {
+    if (squad[i].id == target[i]) continue;
+    size_t j = i + 1;
+    while (j < squad.size() && squad[j].id != target[i]) j++;
+    if (j >= squad.size()) continue;
+    Career::SwapPlayers(squad[i].id, squad[j].id);
+    std::swap(squad[i], squad[j]);
+  }
+}
+
+// carrera nueva: los clubes del mundo vienen ordenados por nivel (podía quedar un volante al arco); los de la Liga Creadores ya traen su equipo armado
+static void StartingLineup() {
+  std::vector<Career::SquadPlayer> squad = Career::Squad();
+  if (squad.empty() || Career::UserLeague() == 1) return;
+  std::vector<int> overall;
+  for (const Career::SquadPlayer &p : squad) overall.push_back(ReadCardStats(p.id).overall);
+  ApplyLineup(squad, BestLineup(squad, overall, Career::Formation(), std::min<size_t>(Career::Starters(), squad.size())));
+}
+
 void CareerNewPage::GoStart() {
   Career::New(format->GetIndex() == 1, atoi(selector->GetSelectedEntryID().c_str()));
+  StartingLineup();
   windowManager->GetPagePath()->Clear();
   Properties properties;
   properties.Set("first", 1);
@@ -375,6 +430,7 @@ void CareerPage::Play(bool control) {
 
 void StartCareerMatch(Gui2WindowManager *windowManager, Gui2Page *page, int home, int away, bool control) {
   GetMenuTask()->SetTeamIDs(int_to_str(home), int_to_str(away));
+  AvoidKitClash();
   // como el inicio rápido del juego: el teclado (o el primer mando, si hay) maneja al club del usuario
   const std::vector<IHIDevice*> &controllers = GetControllers();
   int size = controllers.size();

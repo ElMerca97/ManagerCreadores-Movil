@@ -156,8 +156,9 @@ namespace blunted {
 
       int prevSelectedEntry = selectedEntry;
       selectedEntry += xoffset;
-      if (selectedEntry > (signed int)entries.size() - 1) selectedEntry = (signed int)entries.size() - 1;
-      if (selectedEntry < 0) selectedEntry = 0;
+      // da la vuelta (son muchos equipos): salta a la otra punta sin recorrer todos los escudos
+      if (selectedEntry > (signed int)entries.size() - 1) SelectEntry(0);
+      if (selectedEntry < 0) entries.empty() ? (void)(selectedEntry = 0) : SelectEntry((signed int)entries.size() - 1);
       if (selectedEntry != prevSelectedEntry) sig_OnChange();
     }
 

@@ -69,11 +69,13 @@ namespace Career {
 
   bool SaveExists();
   bool IsActive();
+  void TrimLeagues(int club); // partida nueva (carrera y leyenda): sin selecciones y con 20 clubes del mundo al azar, incluido este
   void New(bool f11, int clubID);   // copia la base de datos, arma la temporada 2027 (ya empezada) y abre la carrera
   void Open();            // abre la partida guardada
   void Close();           // vuelve a la base de datos original
 
   int ClubID();
+  int UserLeague();       // 1: Liga Creadores, 3: clubes del mundo
 
   // el técnico del usuario (tabla manager de la partida): se arma en la pantalla "Mi manager" y sale en el túnel y en el banco
   struct Manager {

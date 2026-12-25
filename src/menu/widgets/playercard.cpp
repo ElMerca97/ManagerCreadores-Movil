@@ -73,10 +73,13 @@ CardStats ReadCardStats(int playerDatabaseID) {
   }
   s.name = row[1].empty() ? row[0] : row[1];
   // foto: media/menu/faces/<nombre_apellido>.png (tools/creadores/fotos_cartas.js)
-  // shortcut: sin quitar tildes (se vuelven _); si un jugador con tilde tiene foto, normalizar como el script
-  std::string slug;
-  for (char c : row[0] + "_" + row[1]) {
-    char l = (char)tolower((unsigned char)c);
+  // las letras con tilde (UTF-8, latín 1) cuentan sin la tilde: "Pelé" -> pele (tools/creadores/fotos_leyendas.js)
+  const char *FOLD = "aaaaaaaceeeeiiiidnooooo_ouuuuy_saaaaaaaceeeeiiiidnooooo_ouuuuy_y";
+  std::string slug, name = row[0] + "_" + row[1];
+  for (size_t i = 0; i < name.size(); i++) {
+    unsigned char u = (unsigned char)name[i];
+    if (u == 0xC3 && i + 1 < name.size() && (unsigned char)name[i + 1] >= 0x80 && (unsigned char)name[i + 1] <= 0xBF) u = (unsigned char)FOLD[(unsigned char)name[++i] - 0x80];
+    char l = (char)tolower(u);
     bool ok = (l >= 'a' && l <= 'z') || (l >= '0' && l <= '9');
     if (ok) slug += l; else if (!slug.empty() && slug.back() != '_') slug += '_';
   }

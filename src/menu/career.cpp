@@ -689,11 +689,18 @@ namespace Career {
       "create table drills (round INTEGER PRIMARY KEY, kind INTEGER, score INTEGER);");
   }
 
+  void TrimLeagues(int club) {
+    Q("begin transaction; delete from teams where league_id = 4;"
+      "delete from teams where league_id = 3 and id not in (select id from teams where league_id = 3 order by id = " + S(club) + " desc, random() limit 20);"
+      "delete from players where team_id > 0 and team_id not in (select id from teams); commit;");
+  }
+
   void New(bool asF11, int clubID) {
     Close();
     boost::filesystem::create_directories("saves");
     boost::filesystem::copy_file(BASE_FILE, SAVE_FILE, boost::filesystem::copy_options::overwrite_existing);
     Open();
+    TrimLeagues(clubID);
     CreateTables();
     StadiumTable();   // CreateTables borra estas dos y la Supercopa simulada ya usa los seguidores
     FollowersTable();

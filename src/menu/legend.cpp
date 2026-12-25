@@ -194,6 +194,7 @@ namespace Legend {
     boost::filesystem::create_directories("saves");
     boost::filesystem::copy_file(BASE_FILE, SAVE_FILE, boost::filesystem::copy_options::overwrite_existing);
     Open();
+    Career::TrimLeagues(-1);
     Q("create table leyenda (player_id INTEGER, state INTEGER, club INTEGER, trial_played INTEGER, trial_sum REAL,"
       " matches INTEGER, goals INTEGER, rating_sum REAL, last_rating REAL, news TEXT, season INTEGER, trust REAL);"
       "create table leyenda_pruebas (club INTEGER);"

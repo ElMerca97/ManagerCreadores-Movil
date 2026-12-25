@@ -17,6 +17,8 @@
 
 using namespace blunted;
 
+void AvoidKitClash(); // con los equipos ya elegidos: si la visita se confunde con el local, sale con la que más se distinga
+
 class MatchOptionsPage : public Gui2Page {
 
   public:

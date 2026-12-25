@@ -14,6 +14,7 @@
 #include "base/math/bluntmath.hpp"
 
 #include <boost/filesystem.hpp>
+#include "SDL2/SDL_image.h"
 
 using namespace blunted;
 
@@ -27,6 +28,39 @@ static const char *stadiums[][2] = { { "bombonera", "El Faro" }, { "siglo", "La 
   { "campeonsiglo", "Campeón del Siglo" }, { "parquecentral", "Gran Parque Central" }, { "maracana", "Maracaná" }, { "wembley", "Wembley" },
   { "sansiro", "San Siro" }, { "munich", "Arena de Múnich" }, { "azteca", "Estadio Azteca" }, { "test", "Estadio Mundial" } };
 static const int stadiumCount = sizeof(stadiums) / sizeof(stadiums[0]);
+
+// color medio del pecho de una camiseta (el frente del atlas, ver kitImage); (-1000, ...) si no se puede leer
+static Vector3 ShirtColor(const std::string &file) {
+  SDL_Surface *raw = IMG_Load(file.c_str());
+  SDL_Surface *img = raw ? SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_RGBA32, 0) : 0;
+  if (raw) SDL_FreeSurface(raw);
+  if (!img) return Vector3(-1000, -1000, -1000);
+  Vector3 sum(0, 0, 0);
+  int n = 0;
+  for (int y = img->h * 12 / 100; y < img->h * 47 / 100; y += 4)
+    for (int x = img->w * 9 / 100; x < img->w * 41 / 100; x += 4, n++) {
+      const Uint8 *p = (const Uint8*)img->pixels + y * img->pitch + x * 4;
+      sum += Vector3(p[0], p[1], p[2]);
+    }
+  SDL_FreeSurface(img);
+  return n ? sum / (float)n : Vector3(-1000, -1000, -1000);
+}
+
+void AvoidKitClash() {
+  GetMenuTask()->SetTeamKitNum(0, 1);
+  GetMenuTask()->SetTeamKitNum(1, 2);
+  std::string kits[2];
+  for (int side = 0; side < 2; side++) {
+    DatabaseResult *team = GetDB()->Query("select kit_url from teams where id = " + int_to_str(GetMenuTask()->GetTeamID(side)));
+    if (!team->data.empty()) kits[side] = team->data[0][0];
+    delete team;
+  }
+  auto file = [&](int side, int num) { return "databases/default/" + kits[side] + "_kit_0" + int_to_str(num) + ".png"; };
+  if (!boost::filesystem::exists(file(1, 2))) return; // tiene una sola
+  Vector3 home = ShirtColor(file(0, 1));
+  float now = home.GetDistance(ShirtColor(file(1, 2)));
+  if (now < 70 && home.GetDistance(ShirtColor(file(1, 1))) > now) GetMenuTask()->SetTeamKitNum(1, 1);
+}
 
 // como la previa del FIFA: los dos escudos arriba y las opciones con su valor en palabras
 MatchOptionsPage::MatchOptionsPage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData) {

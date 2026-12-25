@@ -5,6 +5,7 @@
 #include "pagefactory.hpp"
 #include "menutask.hpp"
 #include "uistyle.hpp"
+#include "startmatch/matchoptions.hpp"
 #include "widgets/playercard.hpp"
 #include "../main.hpp"
 #include "../lang.hpp"
@@ -239,6 +240,7 @@ void LegendPage::Play() {
   int club = Legend::Get().club, rival = Legend::StartMatch(&home);
   if (rival < 0) return;
   GetMenuTask()->SetTeamIDs(int_to_str(home ? club : rival), int_to_str(home ? rival : club));
+  AvoidKitClash();
   // como la carrera: el teclado (o el segundo mando, si hay) maneja al club de la leyenda
   const std::vector<IHIDevice*> &controllers = GetControllers();
   int size = controllers.size();
